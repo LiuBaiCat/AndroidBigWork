@@ -1,0 +1,13 @@
+import chicken from './images/chicken.webp'
+import egg from './images/egg.webp'
+import fish from './images/fish.webp'
+import beef from './images/beef.webp'
+import tofu from './images/tofu.webp'
+import soup from './images/soup.webp'
+import salad from './images/salad.webp'
+import corn from './images/corn.webp'
+import pork from './images/pork.webp'
+import spicy from './images/spicy.webp'
+import wrap from './images/wrap.webp'
+import cake from './images/cake.webp'
+export const examples={chicken,egg,fish,beef,tofu,soup,salad,corn,pork,spicy,wrap,cake}

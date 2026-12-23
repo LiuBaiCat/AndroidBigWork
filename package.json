@@ -1,0 +1,22 @@
+{
+  "name": "chi-shen-me",
+  "version": "0.6.0-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "node --env-file-if-exists=.env.local scripts/preview.mjs",
+    "smoke": "node scripts/build.mjs --out .test-dist --origin \"\" && node tests/smoke.mjs && pwsh -File scripts/test-v04.ps1",
+    "moderate-venues": "node scripts/moderate-venue.mjs"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "qrcode-generator": "^1.4.4",
+    "sharp": "0.34.5"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1"
+  }
+}

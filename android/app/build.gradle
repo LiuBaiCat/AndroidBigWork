@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+android {
+    namespace 'cn.scujj.meal'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'cn.scujj.meal'
+        minSdk 26
+        targetSdk 35
+        versionCode 6
+        versionName '0.6.0-dev'
+    }
+    sourceSets.main.assets.srcDirs = ['../../dist']
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.register('mealAssets', Exec) {
+    workingDir rootProject.file('..')
+    inputs.dir '../../src'
+    inputs.property 'apiOrigin', System.getenv('MEAL_API_ORIGIN') ?: ''
+    inputs.files rootProject.file('../.env.local')
+    inputs.file '../../scripts/build.mjs'
+    inputs.file '../../package-lock.json'
+    outputs.dir '../../dist'
+    commandLine 'node', 'scripts/build.mjs'
+}
+preBuild.dependsOn mealAssets
+

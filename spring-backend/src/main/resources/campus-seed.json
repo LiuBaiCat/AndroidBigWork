@@ -1,0 +1,612 @@
+[
+  {
+    "id": "campus-canteen-0",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A01",
+    "name": "快香约",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A01",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-1",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A02",
+    "name": "面行人",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A02",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-2",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A03",
+    "name": "小锅猪肚鸡",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A03",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-3",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A04",
+    "name": "朱家小馆",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A04",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-4",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A05",
+    "name": "广式烧腊",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A05",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-5",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A06",
+    "name": "川味香",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A06",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-6",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A07",
+    "name": "套餐饭",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A07",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-7",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A08",
+    "name": "味之香",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A08",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-8",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A09",
+    "name": "江湖菜",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A09",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-9",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A10",
+    "name": "快餐、套餐饭",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A10",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-10",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A11",
+    "name": "快餐、套餐饭",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A11",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-11",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A12",
+    "name": "快餐、套餐饭",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A12",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-12",
+    "map": "canteen",
+    "section": "北侧横排",
+    "code": "A13",
+    "name": "亦鱼·亦饭",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 北侧横排 · A13",
+    "block": 0
+  },
+  {
+    "id": "campus-canteen-13",
+    "map": "canteen",
+    "section": "西出口上方",
+    "code": "A14",
+    "name": "面夫子",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口上方 · A14",
+    "block": 1
+  },
+  {
+    "id": "campus-canteen-14",
+    "map": "canteen",
+    "section": "西出口上方",
+    "code": "A15",
+    "name": "稀饭&豆浆",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口上方 · A15",
+    "block": 1
+  },
+  {
+    "id": "campus-canteen-15",
+    "map": "canteen",
+    "section": "西出口上方",
+    "code": "A16",
+    "name": "渔粉叔叔",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口上方 · A16",
+    "block": 1
+  },
+  {
+    "id": "campus-canteen-16",
+    "map": "canteen",
+    "section": "西出口上方",
+    "code": "A17",
+    "name": "老麻抄手/掉渣饼",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口上方 · A17",
+    "block": 1
+  },
+  {
+    "id": "campus-canteen-17",
+    "map": "canteen",
+    "section": "西出口上方",
+    "code": "A18",
+    "name": "吾家吾锅铁板饭",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口上方 · A18",
+    "block": 1
+  },
+  {
+    "id": "campus-canteen-18",
+    "map": "canteen",
+    "section": "西出口下方",
+    "code": "A19",
+    "name": "东北手工水饺",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口下方 · A19",
+    "block": 2
+  },
+  {
+    "id": "campus-canteen-19",
+    "map": "canteen",
+    "section": "西出口下方",
+    "code": "A20",
+    "name": "夫子煎饼",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口下方 · A20",
+    "block": 2
+  },
+  {
+    "id": "campus-canteen-20",
+    "map": "canteen",
+    "section": "西出口下方",
+    "code": "A21",
+    "name": "肠粉",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口下方 · A21",
+    "block": 2
+  },
+  {
+    "id": "campus-canteen-21",
+    "map": "canteen",
+    "section": "西出口下方",
+    "code": "A22",
+    "name": "KFC",
+    "kind": "食堂窗口",
+    "location": "一食堂一楼 · 西出口下方 · A22",
+    "block": 2
+  },
+  {
+    "id": "campus-backstreet-0",
+    "map": "backstreet",
+    "section": "横街",
+    "code": "B01",
+    "name": "库迪咖啡",
+    "kind": "校内店铺",
+    "location": "校内后街 · 横街 · B01",
+    "block": 3
+  },
+  {
+    "id": "campus-backstreet-5",
+    "map": "backstreet",
+    "section": "横街",
+    "code": "B06",
+    "name": "培多芬",
+    "kind": "校内店铺",
+    "location": "校内后街 · 横街 · B06",
+    "block": 3
+  },
+  {
+    "id": "campus-backstreet-6",
+    "map": "backstreet",
+    "section": "横街",
+    "code": "B07",
+    "name": "酸奶水果捞",
+    "kind": "校内店铺",
+    "location": "校内后街 · 横街 · B07",
+    "block": 3
+  },
+  {
+    "id": "campus-backstreet-8",
+    "map": "backstreet",
+    "section": "横街",
+    "code": "B09",
+    "name": "水果超市",
+    "kind": "校内店铺",
+    "location": "校内后街 · 横街 · B09",
+    "block": 3
+  },
+  {
+    "id": "campus-backstreet-9",
+    "map": "backstreet",
+    "section": "横街",
+    "code": "B10",
+    "name": "茶百道",
+    "kind": "校内店铺",
+    "location": "校内后街 · 横街 · B10",
+    "block": 3
+  },
+  {
+    "id": "campus-backstreet-10",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B11",
+    "name": "土豆泥拌饭/拌粉&东北锅包肉",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B11",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-11",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B12",
+    "name": "关东煮&炸鸡",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B12",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-12",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B13",
+    "name": "灌汤包",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B13",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-13",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B14",
+    "name": "蜜雪冰城",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B14",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-14",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B15",
+    "name": "温馨粥道",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B15",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-15",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B16",
+    "name": "台湾酱香烤肉套饭&麻辣烫",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B16",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-16",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B17",
+    "name": "曹操（砂锅鱼、鸡公煲、套饭、面、抄手）",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B17",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-17",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B18",
+    "name": "曹氏鸭脖",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B18",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-18",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B19",
+    "name": "九号小冒",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B19",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-19",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B20",
+    "name": "平价超市",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B20",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-20",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B21",
+    "name": "乐百味",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B21",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-21",
+    "map": "backstreet",
+    "section": "转角段",
+    "code": "B22",
+    "name": "小红房炸鸡腿",
+    "kind": "校内店铺",
+    "location": "校内后街 · 转角段 · B22",
+    "block": 4
+  },
+  {
+    "id": "campus-backstreet-22",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B23",
+    "name": "百味佳",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B23",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-23",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B24",
+    "name": "港式热卤",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B24",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-24",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B25",
+    "name": "干巴牛肉面",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B25",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-25",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B26",
+    "name": "上海生煎包",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B26",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-26",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B27",
+    "name": "兔子面",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B27",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-27",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B28",
+    "name": "手抓饼",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B28",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-28",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B29",
+    "name": "书亦烧仙草",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B29",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-29",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B30",
+    "name": "重庆豌杂面&东北手工水饺",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B30",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-30",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B31",
+    "name": "天津灌汤包",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B31",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-31",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B32",
+    "name": "好味来",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B32",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-32",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B33",
+    "name": "阿香婆",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B33",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-33",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B34",
+    "name": "王丝丝",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B34",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-34",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B35",
+    "name": "面面粥道",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B35",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-35",
+    "map": "backstreet",
+    "section": "沿街中段",
+    "code": "B36",
+    "name": "食味轩",
+    "kind": "校内店铺",
+    "location": "校内后街 · 沿街中段 · B36",
+    "block": 5
+  },
+  {
+    "id": "campus-backstreet-37",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B38",
+    "name": "校友商店",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B38",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-38",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B39",
+    "name": "方匾匾龙门扁粉",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B39",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-39",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B40",
+    "name": "塔斯汀",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B40",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-40",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B41",
+    "name": "煲仔饭",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B41",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-42",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B43",
+    "name": "水果店",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B43",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-43",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B44",
+    "name": "超市",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B44",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-45",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B46",
+    "name": "瑞幸咖啡",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B46",
+    "block": 6
+  },
+  {
+    "id": "campus-backstreet-46",
+    "map": "backstreet",
+    "section": "邮政往下",
+    "code": "B47",
+    "name": "零食有鸣",
+    "kind": "校内店铺",
+    "location": "校内后街 · 邮政往下 · B47",
+    "block": 6
+  }
+]

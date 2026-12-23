@@ -1,0 +1,23 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+chcp 65001 >nul
+pushd "%~dp0" || exit /b 1
+where.exe pwsh.exe >nul 2>&1 && goto run
+if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (
+    set "PATH=%ProgramFiles%\PowerShell\7;%PATH%"
+    goto run
+)
+echo 未找到 PowerShell 7，请安装后重试。
+set "rc=1"
+goto done
+
+:run
+echo 正在准备数据库、后端和网页服务，请稍候…
+pwsh.exe -NoLogo -NoProfile -File "%~dp0scripts\start-v04.ps1"
+set "rc=%errorlevel%"
+if not "%rc%"=="0" echo 执行失败，请查看上方错误信息。
+
+:done
+popd
+pause
+exit /b %rc%
