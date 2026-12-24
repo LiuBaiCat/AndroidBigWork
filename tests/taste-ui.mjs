@@ -8,10 +8,10 @@ export async function tasteUi(browser,url){
   const page=await context.newPage();page.setDefaultTimeout(9000)
   const click=act=>page.locator('[data-act="'+act+'"]:visible').first().click()
   const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.body.scrollWidth<=innerWidth+1)
-  const currentEat=async()=>page.locator('main .actions [data-act^="eat:"]:visible').first().getAttribute('data-act')
+  const currentEat=async()=>page.locator('main .homePickCard.active [data-act^="eat:"]:visible').first().getAttribute('data-act')
   const eatOne=async()=>{
     await click('tab:home')
-    await page.waitForSelector('main .actions [data-act^="eat:"]')
+    await page.waitForSelector('main .homePickCard.active [data-act^="eat:"]')
     const action=await currentEat()
     await click(action)
     await page.waitForSelector('dialog[open]')
@@ -90,6 +90,9 @@ export async function tasteUi(browser,url){
     await page.waitForFunction(()=>document.querySelector('.tasteCard')?.innerText.includes('已关闭'))
     assert.ok((await page.locator('.tasteCard').innerText()).includes('已由你手动调整'))
 
+    await click('tab:home')
+    assert.ok(!(await page.innerText('.homeQuick')).includes('画像加权'),'关闭画像时首页不显示画像加权')
+    await click('tab:mine')
     await click('tasteDerive')
     await page.waitForFunction(()=>document.querySelector('.tasteCard')?.innerText.includes('由记录自动归纳'))
     assert.ok((await page.locator('.tasteCard').innerText()).includes('已启用'))
@@ -106,7 +109,8 @@ export async function tasteUi(browser,url){
     await page.screenshot({path:'.test-shots/v07-taste-dark.png'})
     await page.emulateMedia({colorScheme:'light'})
     await click('tab:home')
-    assert.ok((await page.locator('.chips').innerText()).includes('画像加权'),'启用画像后首页提示生效')
+    assert.ok((await page.locator('.tasteCard').innerText()).includes('已启用'),'重新归纳后画像恢复启用')
+    assert.ok(!(await page.locator('.homeQuick').innerText()).includes('画像加权'),'启用画像后首页仍不显示技术标签')
     console.log('口味画像 UI：样本不足、自动归纳、手动校准、跨刷新保留、关闭与重新归纳通过')
   }finally{await context.close()}
 }

@@ -21,6 +21,28 @@ export async function roomsApi(url){
   }
   assert.equal((await call('rooms',null,roomBody())).status,401,'未登录不能创建房间')
   const host=await register('房主'+suffix)
+  {
+    const a=await register('试吃'+suffix),b=await register('拼饭'+suffix)
+    const created=await (await call('rooms',a.token,roomBody({},{prefsReady:false}))).json()
+    const path='rooms/'+created.code+'/'
+    const check=async (ready,total)=>{
+      const data=await (await call(path+'recommendations',a.token)).json()
+      assert.deepEqual([data.readyCount,data.memberCount],[ready,total])
+      assert.ok(data.items.length<=3 && (ready?data.items.length>0:!data.items.length))
+      for(const item of data.items)assert.equal(item.picks.length,ready)
+    }
+    await check(0,1)
+    await call(path+'prefs',a.token,{prefs:prefs()})
+    await check(1,1)
+    await call(path+'join',b.token,{prefs:prefs(),prefsReady:false})
+    await check(1,2)
+    await call(path+'prefs',b.token,{prefs:prefs()})
+    await check(2,2)
+    await call(path+'leave',b.token,{})
+    await check(1,1)
+    assert.equal((await call(path+'recommendations',b.token)).status,403)
+    await call(path+'leave',a.token,{})
+  }
   assert.equal((await call('rooms/'+'ABC234',null)).status,401,'未登录不能读取房间')
   assert.equal((await call('rooms',host.token,{prefs:prefs()})).status,400,'缺少约定时间被拒绝')
   assert.equal((await call('rooms',host.token,{prefs:prefs(),meetAt:future()})).status,400,'缺少集合点被拒绝')

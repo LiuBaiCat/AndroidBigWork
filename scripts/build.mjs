@@ -18,7 +18,7 @@ const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: 'self' ${origin}; frame-src 'self' ${origin}; connect-src 'self' ${origin}; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>吃什么 · 校园选餐</title><style>${css}</style></head>
-<body><script>if(${JSON.stringify(origin)}&&!location.search.includes('offline=1')&&location.origin!==${JSON.stringify(origin)})location.replace(${JSON.stringify(origin)}+location.search+location.hash)</script><main></main><nav></nav><dialog></dialog><div id="toast" role="status"></div>
+<body><script>if(${JSON.stringify(origin)}&&!location.search.includes('offline=1')&&location.origin!==${JSON.stringify(origin)})location.replace(${JSON.stringify(origin)}+location.search+location.hash)</script><main></main><nav></nav><dialog></dialog><div id="messages"><div id="phraseToast" role="status"></div><div id="toast" role="status"></div></div>
 <script>${result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script></body></html>`
 const dirs=outDir?[outDir]:['dist','harmony/entry/src/main/resources/rawfile/site']
 for (const dir of dirs) {

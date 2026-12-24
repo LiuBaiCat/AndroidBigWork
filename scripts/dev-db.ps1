@@ -1,4 +1,3 @@
-param([ValidateRange(1024,65535)][int]$DbPort=33317)
 $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot/.."
 $base=(New-Item -ItemType Directory -Force .meal-data).FullName.Replace('\','/')
@@ -19,6 +18,6 @@ GRANT REFERENCES ON meal.* TO 'meal'@'127.0.0.1';
     mysqld.exe --no-defaults --initialize-insecure "--datadir=$data" --console
     if ($LASTEXITCODE) { throw '初始化失败' }
 }
-$argsDb=@('--no-defaults',"--datadir=$data","--port=$DbPort",'--bind-address=127.0.0.1','--mysqlx=OFF','--console')
+$argsDb=@('--no-defaults',"--datadir=$data",'--port=33317','--bind-address=127.0.0.1','--mysqlx=OFF','--console')
 if (Test-Path $init) { $argsDb+="--init-file=$init" }
 mysqld.exe @argsDb

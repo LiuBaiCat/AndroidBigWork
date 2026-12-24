@@ -1,4 +1,4 @@
-import {createElement,House,MapPinned,UsersRound,UserRound,Camera,Navigation,RotateCw,MapPin,SlidersHorizontal,ArrowRight,Shuffle,ChevronRight,Check,Clock3,Footprints,X,Plus,Minus,Heart,Leaf,History,Newspaper,Utensils,Sparkles,ChefHat,CircleAlert,ScanText,Bell,BellRing,CalendarDays,ChartColumn,Trophy,Info,Megaphone,Flag,UserPlus,UserMinus,DoorOpen,ClipboardList} from 'lucide'
+import {createElement,Ellipsis,Share2,PencilLine,LockKeyhole,House,Smile,Flame,Flower2,Store,ChevronDown,ChevronLeft,MapPinned,UsersRound,UserRound,Camera,Navigation,RotateCw,MapPin,SlidersHorizontal,ArrowRight,Shuffle,ChevronRight,Check,Clock3,Footprints,X,Plus,Minus,Heart,Leaf,History,Newspaper,Utensils,Sparkles,ChefHat,CircleAlert,ScanText,Bell,BellRing,CalendarDays,ChartColumn,Trophy,Info,Megaphone,Flag,UserPlus,UserMinus,DoorOpen,ClipboardList,ClipboardCheck,ShieldCheck,MessageCircle} from 'lucide'
 import {meals,places,defaults,select,pairings,status,hours,together} from './meals.js'
 import {campuses} from './campus-data.js'
 import {management} from './manage.js'
@@ -6,15 +6,16 @@ import {label,sync} from './directory.js'
 import {discover} from './discover.js'
 import {school} from './map.js'
 import {examples} from './food.js'
-import {community,origin,refreshPhotos,cover,request} from './photos.js'
+import {community,origin,timeAgo,refreshPhotos,cover,request} from './photos.js'
 import {menuImport} from './menu-import.js'
 import {crowdSignals,crowdFor,refreshCrowd} from './crowd.js'
 import {createAlerts,demoStateLabel,subscriptionKey,alertErrorMessage} from './alerts.js'
 import {buildLocalAnnualReport,normalizeAnnualReport,currentReportYear,annualReportErrorMessage} from './annual-report.js'
 import {clearSession,auth,signIn,signOut,verify} from './auth.js'
 import lucideLicense from '../node_modules/lucide/LICENSE'
-import {cleanRoomCode,validRoomCode,roomCodeFromLink,roomInviteLink,roomQrSvg,roomStorageKey,ROOM_MEET_POINTS,ROOM_QUICK_MINUTES,ROOM_VOTES,ROOM_PHRASES,validRoomMeetPoint,validRoomMeetAt,roomLocalDateTimeValue,roomMeetAtFromLocal,roomTimeText,roomInviteText,nextRoomDish,roomVoteSummary,roomDecisionText,validRoomContact} from './rooms.js'
+import {cleanRoomCode,validRoomCode,roomCodeFromLink,roomInviteLink,roomQrSvg,roomStorageKey,ROOM_MEET_POINTS,ROOM_QUICK_MINUTES,ROOM_PHRASES,validRoomMeetPoint,validRoomMeetAt,roomLocalDateTimeValue,roomMeetAtFromLocal,roomTimeText,roomInviteText,validRoomContact} from './rooms.js'
 import {ROOM_SQUARE_TAGS,ROOM_SQUARE_AREAS,ROOM_SQUARE_PERIODS,ROOM_REPORT_REASONS,ROOM_APPLICATION_LIMIT,ROOM_PUBLISH_LIMIT,ROOM_TAG_LIMIT,ROOM_SQUARE_BUDGETS,ROOM_SQUARE_MINS,ROOM_SQUARE_TASTES,ROOM_SQUARE_AVOID,validRoomListingId,reportReasonLabel,periodLabel,roomBudgetText,roomSlotsText,rankPublicRooms,applicationCanEnter,applicationCanWithdraw,listingCanManage} from './room-square.js'
+import {recommendationSet,nextRecommendationIndex,normalizeDailyPrefs,localDayKey,rankByDailyMood,rankRoomRecommendations,roomRecommendationsFromCatalog} from './home-recommendation.js'
 
 const el=s=>document.querySelector(s)
 const main=el('main'), dialog=el('dialog'), nav=el('nav')
@@ -37,13 +38,20 @@ try{
     state.menuVersion=2
   }
 }catch{}
-let screen='home',index=0,cleanup,toastTimer,group=[{...defaults},{...defaults}],draft
+let screen='home',index=0,cleanup,toastTimer,draft
+let dailyPrefs=normalizeDailyPrefs(null)
+try{dailyPrefs=normalizeDailyPrefs(JSON.parse(localStorage.getItem('meal.daily.v1')))}catch{}
+let recommendationIndex=0,roomRecoSeq=0,roomRecoCache={signature:'',items:[]}
+let showPeriod=(()=>{try{return localStorage.getItem('meal.periodShortcut')==='1'}catch{return false}})()
+let draftPeriod=false,draftTasteChanged=false
+if(!showPeriod)dailyPrefs.period=false
 let restoring=!!origin, restoreError=false
 state.shops??=[]
-let solo=true,drawn='',rotation=0,wheelFrame=0
-let pendingRoom=roomCodeFromLink(location.href),roomMode='local',room=null,roomBusy=false,roomError='',roomJoinCode=pendingRoom,roomRefreshing=false,roomEditing=false
+let solo=true
+let pendingRoom=roomCodeFromLink(location.href),roomMode='online',room=null,roomBusy=false,roomError='',roomJoinCode=pendingRoom,roomRefreshing=false,roomEditing=false
+const roomRead={cache:'no-store',timeoutMs:3500}
 let roomPlanMode='',roomDraftMeetAt=0,roomDraftMeetPoint=ROOM_MEET_POINTS[0],roomDialogError=''
-let roomPreview=null,roomPreviewCode='',roomPreviewError='',roomCandidate='',roomAteBusy=false
+let roomPreview=null,roomPreviewCode='',roomPreviewError=''
 let roomContactType='wechat',roomContactValue='',roomContactShared=false,roomContactError=''
 let roomReminderKey=''
 let squareItems=[],squareMeta={areas:[...ROOM_SQUARE_AREAS],tags:[...ROOM_SQUARE_TAGS],periods:[...ROOM_SQUARE_PERIODS]},squareStatus='idle',squareError='',squareFilter={area:'',tag:'',period:''},squareSeq=0,squareLoading=false,squareNextCursor=null,squareHasMore=false,squareLoadingMore=false,squareMoreError='',squarePageCount=0
@@ -51,10 +59,10 @@ let myMeals=null,myMealsStatus='idle',myMealsError='',myMealsSeq=0,myMealsLoadin
 let roomApps=[],roomAppsListing=null,roomAppsCode='',roomAppsStatus='idle',roomAppsError='',roomAppsSeq=0,roomAppsCheckedAt=0,roomAppsSig=''
 let sqApplyListing=null,sqApplyPrefs=null,sqApplyError='',sqApplyBusy=false
 let sqReportListing=null,sqReportReason='',sqReportError='',sqReportBusy=false
-let roomListingTags=[],roomListingError='',roomListingBusy=false,roomKickTarget=null,roomKickError='',roomKickBusy=false,squareActionBusy=''
+let sharingRoom=false,roomListingTags=[],roomListingError='',roomListingBusy=false,roomKickTarget=null,roomKickError='',roomKickBusy=false,squareActionBusy=''
 const shopButton=p=>btn('shopFav:'+p.id,icon(Heart)+(state.shops.includes(p.id)?'已收藏':'收藏店铺'),'link '+(state.shops.includes(p.id)?'liked':''),'aria-pressed="'+state.shops.includes(p.id)+'"')
 let entered=(()=>{try{return localStorage.getItem('meal.entered.v1')==='yes'||!!localStorage.getItem('meal.auth.v2')}catch{return false}})()
-const tabs=[['home','首页',House],['map','寻味',MapPinned],['group','吃什么',Utensils],['feed','动态',Newspaper],['mine','我的',UserRound]]
+const tabs=[['home','吃什么',Utensils],['map','寻味',MapPinned],['feed','动态',Newspaper],['mine','我的',UserRound]]
 const tastes=['不限','咸香','清淡','香辣']
 const avoidOptions=['辣椒','鸡蛋','牛肉','猪肉','鸡肉','鱼肉','虾','面食']
 let tasteProfile=null,tasteStats={sampleCount:0,sufficient:false,lastAt:0},tasteStatus='idle',tasteBusy=false,tasteError='',tasteEditing=false,tasteDraft=null,profileDirty=false,historyOwnerId=''
@@ -67,12 +75,49 @@ const meal=id=>{
   if(!id.startsWith('archived-'))return meals.find(m=>m.id===id)||{id,archived:true,name:'菜品已下架或暂未同步'}
   return {id,name:previous[id.slice(9)],archived:true}
 }
+const messages=el('#messages'),phraseToast=el('#phraseToast')
 function say(t){
   const toast=el('#toast')
-  if(dialog.open)dialog.append(toast)
-  else document.body.append(toast)
   toast.textContent=t;toast.className='show'
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.className='',2300)
+  clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>{toast.className=''},2300)
+}
+const phraseQueue=[]
+let activePhrase,phraseTimer
+function phraseMatches(item){
+  return item.owner===auth.user&&room?.code===item.code&&!room.closed&&screen==='group'
+}
+function hidePhrase(){
+  clearTimeout(phraseTimer)
+  activePhrase=null
+  phraseToast.className=''
+  phraseToast.textContent=''
+}
+function showNextPhrase(){
+  if(activePhrase||document.hidden)return
+  while(phraseQueue.length){
+    const item=phraseQueue.shift()
+    if(!phraseMatches(item))continue
+    activePhrase=item
+    phraseToast.textContent=item.message
+    phraseToast.className='show'
+    phraseTimer=setTimeout(()=>{hidePhrase();showNextPhrase()},3600)
+    break
+  }
+}
+function updateRoomSnapshot(data){
+  const previous=room
+  room=data
+  if(previous?.code!==data.code||data.closed||data.revision<=previous.revision||screen!=='group')return false
+  // 服务端只保留最近 20 条动态，按内容识别已展示的事件，避免窗口滚动时重复提示。
+  const key=e=>JSON.stringify([e.at,e.by,e.type,e.text])
+  const known=new Set((previous.events||[]).map(key))
+  const incoming=(data.events||[]).filter(e=>e.type==='say'&&e.by!==auth.user.id&&!known.has(key(e)))
+  for(const event of incoming){
+    phraseQueue.push({owner:auth.user,code:data.code,message:(event.byName||'饭搭子')+'：'+event.text})
+  }
+  if(incoming.length)queueMicrotask(showNextPhrase)
+  return incoming.length>0
 }
 const localReviews=state.reviews
 let guestHistory=state.history
@@ -149,10 +194,9 @@ function save(t){
   catch{say('本机存储不可用，本次更改仅在当前页面保留')}
 }
 function sheet(content,full=false){
-  const toast=el('#toast')
-  if(toast.parentElement===dialog)document.body.append(toast)
   dialog.className=full?'fullSheet':''
   dialog.innerHTML=content
+  dialog.append(messages)
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
 }
@@ -210,7 +254,7 @@ function comboCard(combo){
 }
 function listCombos(){
   if(comboStatus!=='ready'||!comboData||!Array.isArray(comboData.items))return []
-  return pairings(comboData.items,state.prefs,state.history,state.report,Date.now(),{...state,signals:crowdSignals(),tasteProfile})
+  return pairings(comboData.items,{...state.prefs,taste:dailyTaste()},state.history,state.report,Date.now(),{...state,signals:crowdSignals(),tasteProfile})
 }
 function comboNotice(){
   return comboData?.notice?'<p class="comboNotice">'+icon(CircleAlert)+'<span>'+html(comboData.notice)+'</span></p>':''
@@ -227,7 +271,7 @@ function comboBoardCard(){
   const stale=comboError?'<small class="comboStale" role="alert">刷新失败，显示上次结果。'+btn('comboRetry','重试','link')+'</small>':''
   if(!all.length)
     return '<section class="comboBoard" aria-label="隐藏搭配">'+head+'<div class="comboEmpty" role="status"><span class="comboEmptyIcon">'+icon(ChefHat)+'</span><b>当前条件下没有合适搭配</b><small>搭配会同时遵守整组预算、口味、步行、忌口、营业状态和售罄反馈。可以放宽条件再看看组合。</small><div class="actions">'+btn('filter','修改筛选','primary')+'</div></div>'+comboNotice()+stale+'</section>'
-  return '<section class="comboBoard" aria-label="隐藏搭配">'+head+'<div class="comboList">'+top.map(comboCard).join('')+'</div>'+btn('comboAll','查看全部 '+all.length+' 组搭配','secondary wide')+comboNotice()+stale+'</section>'
+  return '<section class="comboBoard" aria-label="隐藏搭配">'+head+'<div class="comboList">'+top.map(comboCard).join('')+'</div>'+btn('comboAll','查看全部 '+all.length+' 组搭配','secondary wide')+btn('filter','调整选餐条件','link wide')+comboNotice()+stale+'</section>'
 }
 function comboAllSheet(){
   rootSheet=comboAllSheet;parentSheet=null
@@ -282,16 +326,83 @@ async function loadCombos(){
     if(seq===comboSeq&&!dialog.open&&screen==='home')render()
   }
 }
+function activeDailyPrefs(){
+  const fresh=dailyPrefs.dayKey===localDayKey()
+  return fresh?dailyPrefs:{mood:'平常',period:false,taste:state.prefs.taste}
+}
+function dailyTaste(){return activeDailyPrefs().taste}
+function homeRecommendations(){
+  const prefs={...state.prefs,taste:dailyTaste()}
+  let rows=rankByDailyMood(select(prefs,state.history,state.report,Date.now(),{...state,signals:crowdSignals(),tasteProfile}),activeDailyPrefs().mood)
+  if(activeDailyPrefs().period)rows=rows.map((item,index)=>({item,index})).sort((a,b)=>Number(/香辣/.test(a.item.taste||''))-Number(/香辣/.test(b.item.taste||''))||a.index-b.index).map(row=>row.item)
+  return recommendationSet(rows,3)
+}
+function saveDailyPref(key,next){
+  const active=activeDailyPrefs()
+  dailyPrefs={...active,dayKey:localDayKey()}
+  if(key==='mood')dailyPrefs.mood=next
+  if(key==='taste')dailyPrefs.taste=next
+  if(key==='period')dailyPrefs.period=next===true
+  try{localStorage.setItem('meal.daily.v1',JSON.stringify(dailyPrefs))}catch{}
+}
+function recommendationStack(list){
+  if(!list.length)return `<section class="blank homeNoPick">${icon(Leaf)}<h2>暂时没有符合条件的菜</h2><p>试试调整预算或步行范围，已选忌口仍会保留。</p>${btn('filter','调整筛选','primary')}</section>`
+  const cards=list.map((m,i)=>{
+    const depth=(i-recommendationIndex+list.length)%list.length
+    if(depth)return `<article class="homePickCard layer${depth}" data-dish="${html(m.id)}" aria-hidden="true"></article>`
+    return `<article class="homePickCard active" data-dish="${html(m.id)}">
+      ${btn('dish:'+m.id,picture(m,'homePickImage'),'homePickArt')}
+      <div class="line pickTools"><span>${i+1} / ${list.length}</span>${favorite(m)}</div>
+      <div class="homePickCopy">
+        ${btn('dish:'+m.id,`<span class="line"><strong>${html(m.name)}</strong><b>¥${fmtPrice(m.price)}</b></span>
+          <span class="line pickPlace"><span>${icon(Store)}${html(placeShort(m.place))}</span><span>${icon(Footprints)}步行 ${m.place.mins} 分钟</span></span>`,'homePickName')}
+        <div class="line"><small>${html(m.taste)} · 在预算内</small>${btn('eat:'+m.id,'就吃这个 '+icon(ArrowRight),'homeEat')}</div>
+      </div></article>`
+  }).join('')
+  const dots=list.map((_,i)=>`<i class="${i===recommendationIndex?'selected':''}"></i>`).join('')
+  return `<div class="homeDeck" aria-live="polite">${cards}</div>${list.length>1?`<div class="homeDeckActions">${btn('recommendPrev',icon(ChevronLeft),'','aria-label="上一张"')}${dots}${btn('recommendNext',icon(ChevronRight),'','aria-label="下一张"')}</div>`:''}`
+}
+function homeQuickFilters(){
+  const daily=activeDailyPrefs()
+  return `<section class="homeQuick"><div class="line"><h2>今日偏好</h2>${btn('filter','更多筛选'+icon(SlidersHorizontal),'link')}</div>
+    <div class="dailyChips">
+      ${btn('chooseMood',icon(Smile)+html(daily.mood)+icon(ChevronDown),'on','aria-haspopup="dialog"')}
+      ${btn('chooseTaste',icon(Flame)+html(daily.taste==='不限'?'口味不限':daily.taste)+icon(ChevronDown),daily.taste==='不限'?'':'on','aria-haspopup="dialog"')}
+      ${showPeriod?btn('dailyPeriod',icon(Flower2)+'生理期',daily.period?'on':'','aria-pressed="'+daily.period+'"'):''}
+    </div></section>`
+}
+function chooseDaily(mood){
+  const values=mood?['平常','想清爽点','想吃点香的','想来点辣的']:tastes
+  const current=mood?activeDailyPrefs().mood:dailyTaste()
+  sheet(heading(mood?'今日心情':'想吃的口味')+'<div class="options">'+values.map(x=>btn((mood?'dailyMood:':'dailyTaste:')+x,x,'chip '+(x===current?'on':''),'aria-pressed="'+(x===current)+'"')).join('')+'</div>')
+}
+function bindDeck(){
+  const deck=main.querySelector('.homeDeck,.buddyDeck')
+  if(!deck)return
+  const canSwipe=deck.matches('.buddyDeck')?Number(deck.dataset.count)>1:deck.children.length>1
+  if(!canSwipe)return
+  let start
+  deck.addEventListener('touchcancel',()=>{start=null})
+  deck.addEventListener('touchstart',e=>{start=e.touches.length===1?e.touches[0]:null},{passive:true})
+  deck.addEventListener('touchend',e=>{
+    if(!start)return
+    const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY
+    start=null
+    if(Math.abs(dx)<42||Math.abs(dx)<Math.abs(dy)*1.4)return
+    e.preventDefault()
+    if(deck.matches('.buddyDeck'))dispatch('buddyStep',dx<0?'1':'-1')
+    else dispatch(dx<0?'recommendNext':'recommendPrev')
+  },{passive:false})
+}
 function home(){
-  const prefs=state.prefs,list=choices()
-  if(index>=list.length)index=0
-  const summary=[prefs.budget+' 元内','步行 '+prefs.mins+' 分钟内',prefs.taste==='不限'?'口味不限':prefs.taste,prefs.avoid.length?'忌口 '+prefs.avoid.length+' 项':'',prefs.open?'营业中':'',prefs.skip?'七天去重':'',tasteProfile?.enabled?'画像加权':''].filter(Boolean).join(' · ')
-  return `<div class="line"><h1>今天吃什么<span>？</span></h1>${btn('filter',icon(SlidersHorizontal)+'筛选','filter')}</div>
-    ${btn('filter',summary.split(' · ').map(t=>'<span>'+t+'</span>').join(''),'chips')}
-    ${list.length?hero(list[index]):`<section class="blank">${icon(Leaf)}<h2>暂时没有合适的菜</h2><p>试试提高预算或增加步行时间，已设置的忌口会保留。</p>${btn('filter','修改条件','primary')}</section>`}
-    ${comboBoardCard()}
-    ${list.length>1?`<div class="line below"><h3>也可以试试</h3><small>还有 ${list.length-1} 道</small></div>
-      <div class="grid">${list.slice(index+1).concat(list.slice(0,index)).map(m=>btn('dish:'+m.id,picture(m,'',true)+`<span class="line"><b>${m.name}</b><strong>¥${m.price}</strong></span><small>${m.place.name} · 步行 ${m.place.mins} 分钟</small>`,'tile')).join('')}</div>`:''}`
+  const modes='<div class="segments homeModes" role="group" aria-label="选择选餐模式">'+[['0','一个人'],['1','饭搭子']].map(([id,label])=>btn('mode:'+id,label,solo=== (id==='0')?'selected':'','aria-pressed="'+(solo===(id==='0'))+'"')).join('')+'</div>'
+  if(!solo)return groupPage(modes)
+  const list=homeRecommendations()
+  recommendationIndex=list.length?recommendationIndex%list.length:0
+  const also=list.filter((_,i)=>i!==recommendationIndex)
+  return `<div class="soloFold"><div class="line soloTitle"><h1>吃什么<span>?</span></h1>${modes}</div>
+    ${recommendationStack(list)}${homeQuickFilters()}</div>
+    ${also.length?`<h3 class="homeAlso">也可以试试</h3><div class="homeAlsoList">${also.map(m=>btn('recommendPick:'+m.id,picture(m,'homeAlsoImage',true)+`<span class="line"><strong>${html(m.name)}</strong><b>¥${fmtPrice(m.price)}</b></span><small>${html(placeShort(m.place))} · 步行 ${m.place.mins} 分钟</small>`,'homeAlsoItem')).join('')}</div>`:''}`
 }
 const options=(key,items,val,unit='')=>`<div class="options">${items.map(x=>btn(key+':'+x,x+unit,'chip '+((Array.isArray(val)?val.includes(x):x===val)?'on':''))).join('')}</div>`
 function filters(){
@@ -304,6 +415,7 @@ function filters(){
     <small>按样例食材筛选，过敏原请向窗口核实。</small>
     ${btn('open',icon(Clock3)+'只看当前营业时段或已出摊'+(draft.open?icon(Check):''),'toggle '+(draft.open?'on':''))}
     ${btn('skip',icon(History)+'排除近七天吃过的菜'+(draft.skip?icon(Check):''),'toggle '+(draft.skip?'on':''))}
+    ${!roomEditing&&solo&&screen==='home'?btn('periodShortcut','在首页显示生理期选项'+(draftPeriod?icon(Check):''),'toggle '+(draftPeriod?'on':''),'aria-pressed="'+draftPeriod+'"'):''}
     <div class="actions">${btn('reset','恢复默认','secondary')}${btn('apply',roomEditing?'保存偏好':'查看 '+select(draft,state.history,state.report).length+' 道菜','primary')}</div>`)
   dialog.scrollTop=y
 }
@@ -336,45 +448,6 @@ function detail(m,previous=null){
   ${photos.gallery(p,m)}
   <h4>我的食评 · ${auth.signedIn?"仅本人可见":"仅保存在本机"}</h4>
   ${state.reviews.filter(r=>r.id===m.id).map(r=>`<p>${'★'.repeat(r.rating)}　${html(r.text)}</p>`).join('')||'<small>还没写过这道菜的食评</small>'}`,true)
-}
-function decision(){
-  const modes='<div class="segments">'+['一个人','饭搭子'].map((t,i)=>btn('mode:'+i,t,solo===!i?'selected':'','aria-pressed="'+(solo===!i)+'"')).join('')+'</div>'
-  if(!solo)return modes+groupPage()
-  const list=choices(),picked=list.find(m=>m.id===drawn)
-  const p=state.prefs
-  const note=[p.budget+' 元内',p.mins+' 分钟内',p.taste==='不限'?'口味不限':p.taste,p.avoid.length?'忌口 '+p.avoid.length+' 项':''].filter(Boolean).join(' · ')
-  const top='<div class="line"><h1>吃什么<span>？</span></h1>'+btn('filter',icon(SlidersHorizontal)+'筛选','filter')+'</div>'+modes+btn('filter',note,'location wide')
-  if(!list.length)return top+'<section class="blank"><h2>没有符合条件的菜</h2><p>试试调整预算、步行时间或去重条件。</p>'+btn('filter','修改条件','primary')+'</section>'
-  const start=Math.max(0,list.findIndex(m=>m.id===drawn)-3)
-  const pool=list.slice(start).concat(list.slice(0,start)).slice(0,8)
-  const step=360/pool.length
-  const wedges=pool.map((m,i)=>{
-    const a=(i-.5)*step*Math.PI/180,b=a+step*Math.PI/180
-    const fill=['#ffdfb6','#fff4de','#f9c5aa','#ffeed1','#fdd1ab','#fff5e5','#ffd7c8','#ffebcc'][i]
-    const segment=pool.length===1?'<circle r="145" fill="'+fill+'"/>':'<path d="M0 0 L'+145*Math.sin(a)+' '+(-145*Math.cos(a))+' A145 145 0 0 1 '+145*Math.sin(b)+' '+(-145*Math.cos(b))+' Z" fill="'+fill+'" stroke="white" stroke-width="2"/>'
-    return segment+'<text transform="rotate('+i*step+') translate(0 -99) rotate(90)" text-anchor="middle" y="4" fill="#71371b" font-size="12" font-weight="650">'+html(Array.from(m.name).slice(0,7).join(''))+'</text>'
-  }).join('')
-  rotation=-Math.max(0,pool.indexOf(picked))*step
-  return top+'<div class="roulette"><div class="rouletteClip"><svg aria-hidden="true" viewBox="-150 -150 300 300"><g class="rouletteWheel" transform="rotate('+rotation+')">'+wedges+'</g></svg></div>'+btn('spin','转一转','hub')+'</div><small class="odds">符合条件 '+list.length+' 道 · '+(list.length>8?'从全部候选中随机抽取':'按当前偏好抽取')+'</small><section aria-live="polite" class="winner">'+(picked?row(picked)+btn('eat:'+picked.id,'就吃这个 '+icon(ArrowRight),'primary'):btn('spin',icon(Shuffle)+'随机选一道','primary'))+'</section>'
-}
-function spin(){
-  const list=choices()
-  if(!list.length)return render()
-  const candidates=list.length>1?list.filter(m=>m.id!==drawn):list
-  drawn=candidates[Math.floor(Math.random()*candidates.length)].id
-  render()
-  const wheel=el('.roulette .rouletteWheel')
-  if(wheelFrame){cancelAnimationFrame(wheelFrame);wheelFrame=0}
-  if(wheel&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const start=rotation-720,end=rotation,started=performance.now(),curve=(t,a,b)=>3*(1-t)*(1-t)*t*a+3*(1-t)*t*t*b+t*t*t
-    const ease=x=>{let lo=0,hi=1,t=x;for(let i=0;i<18;i++){t=(lo+hi)/2;if(curve(t,.16,.2)<x)lo=t;else hi=t}return curve(t,.72,1)}
-    const tick=now=>{
-      const t=Math.min(1,(now-started)/1100),angle=start+(end-start)*ease(t)
-      wheel.setAttribute('transform','rotate('+angle.toFixed(4)+')')
-      wheelFrame=t<1?requestAnimationFrame(tick):0
-    }
-    wheelFrame=requestAnimationFrame(tick)
-  }
 }
 function rememberRoom(code,uid=auth.user?.id){
   if(!uid)return
@@ -430,10 +503,11 @@ function maybeRefreshRoomReminder(info){
   refreshAlerts()
 }
 function acceptRoom(data){
-  room=data;roomMode='online';solo=false;pendingRoom='';roomJoinCode='';roomError='';roomPreview=null;roomPreviewCode='';roomPreviewError='';roomCandidate='';roomAteBusy=false;roomContactType='wechat';roomContactValue='';roomContactShared=false;roomContactError='';roomReminderKey=''
+  room=data;roomMode='online';solo=false;pendingRoom='';roomJoinCode='';roomError='';roomPreview=null;roomPreviewCode='';roomPreviewError='';roomContactType='wechat';roomContactValue='';roomContactShared=false;roomContactError='';roomReminderKey=''
   roomApps=[];roomAppsListing=null;roomAppsCode='';roomAppsStatus='idle';roomAppsError='';roomAppsSeq++;roomAppsCheckedAt=0;roomAppsSig=''
   maybeRefreshRoomReminder(data)
   rememberRoom(data.code);clearInviteQuery()
+  loadRoomRecommendations(data)
   if(data.host===auth.user?.id&&data.listing)loadRoomApplications(data.code,true)
 }
 function roomPlanSheet(preserve=false){
@@ -489,9 +563,9 @@ async function submitRoomPlan(){
     if(editing){
       const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       if(!auth.signedIn||!room||room.code!==code)return
-      room=data;roomError=''
+      updateRoomSnapshot(data);loadRoomRecommendations(data);roomError=''
     }else{
-      const data=await request(origin+'/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs:state.prefs,...body})})
+      const data=await request(origin+'/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs:state.prefs,prefsReady:false,...body})})
       if(!auth.signedIn)return
       acceptRoom(data);screen='group'
     }
@@ -508,13 +582,13 @@ async function submitRoomPlan(){
   try{
     const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
     if(!auth.signedIn||!room||room.code!==code||auth.user?.id!==owner)return false
-    room=data;roomError='';onSuccess?.(data)
+    updateRoomSnapshot(data);loadRoomRecommendations(data);roomError='';onSuccess?.(data)
     if(successText)say(successText)
     if(['plan','decide'].includes(action))Promise.allSettled([loadRoomSquare(true),loadMyMeals(true),refreshAlerts()])
     if(room?.host===owner&&room?.listing)loadRoomApplications(code,true)
     return true
   }catch(err){
-    if([404,410].includes(err.status)){room=null;roomCandidate='';rememberRoom('')}
+    if([404,410].includes(err.status)){room=null;rememberRoom('')}
     roomError=err.message||'房间同步失败，请重试';say(roomError)
     return false
   }finally{
@@ -522,44 +596,7 @@ async function submitRoomPlan(){
     if(auth.signedIn&&screen==='group'&&!solo&&roomMode==='online'&&!dialog.open)render()
   }
 }
-function voteRoom(place,vote){
-  if(!ROOM_VOTES.includes(vote)||room?.decision)return
-  roomAction('vote',{place,vote},'已记录投票：'+vote,()=>{roomCandidate=place})
-}
-function swapRoomDish(place,dish){
-  if(!place||!dish||room?.decision)return
-  roomAction('swap',{place,dish},'已换一道，仍然只在这个地点内选择')
-}
-function decideRoom(place){
-  if(!room||room.decision||room.host!==auth.user?.id||roomBusy)return
-  const at=Number(room.meetAt)||Date.now(),signals=crowdSignals()
-  const picks=room.members.map(member=>{
-    const dish=roomDishChoice(member,place,at,signals).dish
-    return dish?{userId:member.id,dish:dish.id}:null
-  })
-  if(picks.some(pick=>!pick)){say('有人暂时没有可选菜，不能拍板');return}
-  roomAction('decide',{place,picks},'已拍板，结果已同步给所有成员')
-}
-async function markRoomAte(){
-  if(!room?.decision||!origin||!auth.signedIn||roomAteBusy)return
-  const owner=auth.user,decision=room.decision
-  const pick=decision.picks.find(item=>item.userId===owner.id)
-  if(!pick){say('拍板结果中没有你的菜品');return}
-  const at=Number(decision.decidedAt)||Date.now()
-  if(state.history.some(item=>item.id===pick.dish&&Number(item.at)===at)){say('这份拍板菜品已记入你的用餐记录');return}
-  roomAteBusy=true;if(screen==='group'&&!solo&&roomMode==='online'&&!dialog.open)render()
-  try{
-    const data=await request(origin+'/api/history/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:[{id:pick.dish,at}]})})
-    if(owner!==auth.user)return
-    state.history=cleanHistory([...cleanHistory(data.items),{id:pick.dish,at}])
-    applyTaste(data);save();say('已记入我的用餐记录')
-  }catch(err){
-    if(owner===auth.user)say(err.message||'记录用餐失败，请重试')
-  }finally{
-    roomAteBusy=false
-    if(auth.signedIn&&screen==='group'&&!solo&&roomMode==='online'&&!dialog.open)render()
-  }
-}function contactTypeLabel(type){return type==='qq'?'QQ 号':'微信号'}
+function contactTypeLabel(type){return type==='qq'?'QQ 号':'微信号'}
 function contactSheet(preserve=false){
   const y=preserve&&dialog.open?dialog.scrollTop:0,type=roomContactType==='qq'?'qq':'wechat'
   const limit=type==='qq'?12:20,value=html(roomContactValue).replaceAll('"','&quot;')
@@ -602,7 +639,7 @@ async function submitContact(){
   try{
     const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,value,shared:roomContactShared})})
     if(!auth.signedIn||!room||room.code!==code||auth.user?.id!==owner)return
-    room=data;roomError='';roomBusy=false;dialog.close();render();say('联系方式已保存')
+    updateRoomSnapshot(data);loadRoomRecommendations(data);roomError='';roomBusy=false;dialog.close();render();say('联系方式已保存')
   }catch(err){
     if(owner!==auth.user)return
     roomBusy=false
@@ -635,7 +672,7 @@ function sayRoom(phrase){
   roomBusy=true;roomError='';roomEditing=false;render()
   let done=false
   try{
-    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs:state.prefs})})
+    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs:state.prefs,prefsReady:false})})
     if(!auth.signedIn)return
     acceptRoom(data);screen='group';done=true;say('已加入房间 '+data.code)
     Promise.allSettled([loadRoomSquare(true),loadMyMeals(true),refreshAlerts()])
@@ -652,7 +689,7 @@ async function updateRoomPrefs(prefs){
   try{
     const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/prefs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs})})
     if(!room||room.code!==code||!auth.signedIn)return
-    room=data;roomError=''
+    updateRoomSnapshot(data);loadRoomRecommendations(data);roomError=''
   }catch(err){
     if(err.status===404||err.status===410){room=null;rememberRoom('')}
     roomError=err.message||'偏好同步失败，请重试';say(roomError)
@@ -671,7 +708,7 @@ async function leaveRoom(){
     const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/leave',{method:'POST'})
     if(!auth.signedIn)return
     rememberRoom('')
-    roomCandidate='';roomReminderKey=''
+    roomReminderKey=''
     if(data.closed){room=data;say('房间已结束')}
     else{room=null;say('已退出房间')}
   }catch(err){
@@ -683,50 +720,60 @@ async function leaveRoom(){
     if(auth.signedIn&&screen==='group'&&!solo&&roomMode==='online')render()
   }
 }
-async function reconnectRoom(code,open=false){
+async function reconnectRoom(code){
   if(!origin||!auth.signedIn||roomRefreshing||roomBusy||!validRoomCode(code))return
   roomRefreshing=true
   try{
-    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code))
-    if(!auth.signedIn)return
+    const owner=auth.user,previous=room
+    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code),roomRead)
+    if(owner!==auth.user||room!==previous||roomBusy||room?.code===code&&data.revision<room.revision)return
     if(!data.members.some(m=>m.id===auth.user.id)||data.closed){rememberRoom('');return}
-    room=data;roomMode='online';solo=false;roomJoinCode='';roomError=''
+    updateRoomSnapshot(data);loadRoomRecommendations(data);roomJoinCode='';roomError=''
+    // 恢复的房间必须和手动进入时使用同一页面状态，否则轮询会被首页条件拦截。
+    if(screen==='home'){screen='group';roomMode='online';solo=false}
     roomApps=[];roomAppsListing=null;roomAppsCode='';roomAppsStatus='idle';roomAppsError='';roomAppsSeq++;roomAppsCheckedAt=0;roomAppsSig=''
     if(data.host===auth.user.id&&data.listing)loadRoomApplications(data.code,true)
-    if(open){screen='group';render(true)}
-    else if(screen==='group'&&!dialog.open)render()
+    if(screen==='group'&&!dialog.open)render()
   }catch(err){
     if([403,404,410].includes(err.status))rememberRoom('')
   }finally{roomRefreshing=false}
 }
 async function pollRoom(){
-  if(roomRefreshing||roomBusy||!origin||!auth.signedIn||!room||room.closed||document.hidden||dialog.open||screen!=='group'||solo||roomMode!=='online')return
-  const code=room.code
+  if(roomRefreshing||roomBusy||!origin||!auth.signedIn||!room||room.closed||document.hidden||screen!=='group'||solo)return
+  const previous=room,code=room.code,owner=auth.user
+  const current=()=>owner===auth.user&&room===previous&&!roomBusy&&screen==='group'&&!solo
   roomRefreshing=true
   try{
-    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code))
-    if(!room||room.code!==code||screen!=='group'||solo||roomMode!=='online'||dialog.open)return
+    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code),roomRead)
+    if(!current()||data.revision<room.revision)return
     if(!data.members.some(m=>m.id===auth.user.id)){
       room=null;rememberRoom('');roomError='你已不在这个房间中';render();return
     }
-    const changed=data.revision!==room.revision||data.closed!==room.closed||data.listing?.status!==room.listing?.status
-    room=data
+    const hasPhrase=updateRoomSnapshot(data)
+    if(!data.closed&&(data.meetAt!==previous.meetAt||data.meetPoint!==previous.meetPoint)){
+      say('约饭安排已更新 · '+roomTimeText(data.meetAt)+' · '+data.meetPoint)
+    }else if(data.members.length>previous.members.length)say('有新饭搭子加入了房间')
+    else if(!hasPhrase&&dialog.open&&data.revision!==previous.revision)say('房间内容已更新，关闭弹窗后查看')
+    const changed=data.revision!==previous.revision||data.closed!==previous.closed||data.listing?.status!==previous.listing?.status
     maybeRefreshRoomReminder(data)
     if(data.closed){rememberRoom('');roomError=''}
     else if(roomError.startsWith('连接'))roomError=''
     if(changed){
+      refreshAlerts(true)
       render()
       if(data.host===auth.user.id&&data.listing)loadRoomApplications(code,true)
     }
     else{
+      if(roomMode==='online'&&(!roomRecoCache.signature||roomRecoCache.retryAt<=Date.now()))loadRoomRecommendations(data)
       const sync=el('#roomSync')
       if(sync){sync.textContent=data.closed?'房间已结束':'所有人偏好自动同步';sync.dataset.state='ok'}
       if(data.host===auth.user.id&&data.listing&&['active','full'].includes(data.listing.status))loadRoomApplications(code,false,true)
     }
   }catch(err){
+    if(!current())return
     if(err.status===403||err.status===404||err.status===410){
       room=null;rememberRoom('');roomError=err.message||'房间已结束'
-      if(screen==='group'&&!solo&&roomMode==='online'&&!dialog.open)render()
+      render()
     }else if(room&&!document.hidden){
       const sync=el('#roomSync')
       if(sync){sync.textContent='连接暂时中断，正在自动重试';sync.dataset.state='gap'}
@@ -780,7 +827,7 @@ async function loadRoomSquare(force=false){
     squareError=err.message||'公开约饭广场暂时不可用，请稍后重试'
     squareStatus=squareItems.length?'stale-error':'error'
   }finally{
-    if(seq===squareSeq){squareLoading=false;if(!dialog.open&&screen==='group'&&roomMode==='square')render()}
+    if(seq===squareSeq){squareLoading=false;if(!dialog.open&&screen==='group'&&(!room||roomMode==='square'))render()}
   }
 }
 async function loadMoreRoomSquare(){
@@ -800,7 +847,7 @@ async function loadMoreRoomSquare(){
     if(seq!==squareSeq||owner!==auth.user)return
     squareMoreError=err.message||'加载更多失败，请重试'
   }finally{
-    if(seq===squareSeq){squareLoadingMore=false;if(!dialog.open&&screen==='group'&&roomMode==='square')render()}
+    if(seq===squareSeq){squareLoadingMore=false;if(!dialog.open&&screen==='group'&&(!room||roomMode==='square'))render()}
   }
 }
 function refreshRoomSquareSoft(){return squarePageCount>1||squareLoadingMore?Promise.resolve():loadRoomSquare(true)}
@@ -824,6 +871,7 @@ async function loadMyMeals(force=false){
     if(seq===myMealsSeq){
       myMealsLoading=false
       if(dialog.open&&rootSheet===myMealsSheet)myMealsSheet(true)
+      else if(!dialog.open&&screen==='feed')render()
       else if(!dialog.open&&screen==='group'&&['square','online'].includes(roomMode))render()
     }
   }
@@ -856,20 +904,13 @@ function squareCard(item){
   else if(app)action=btn('myMeals',icon(ClipboardList)+html(app.statusText||'查看申请结果'),'secondary')
   else action=btn('sqApply:'+item.id,icon(UserPlus)+'申请加入','primary')
   const reportAction=auth.signedIn&&mineHost?'':(mineHost?'':btn('sqReport:'+item.id,icon(Flag)+'举报','link sqReportBtn'))
-  const reasons=(item.reasons||[]).map(reason=>`<span class="sqReason">${icon(Sparkles)}${html(reason)}</span>`).join('')
-  return `<article class="sqCard" data-listing-id="${html(item.id)}" aria-label="${html(item.hostName)}发起的公开饭局">
-    <div class="sqCardHead"><div class="sqPills"><span class="metaPill">${html(item.area)}</span><span class="metaPill">${html(item.periodLabel||periodLabel(item.period))}</span></div><span class="sqSlots">${html(roomSlotsText(item.memberCount))}</span></div>
-    <h3>${html(item.hostName)} 发起的饭局</h3>
-    <div class="sqFacts"><span>${icon(Clock3)}${html(roomTimeText(item.meetAt))}</span><span>${icon(MapPin)}${html(item.meetPoint)}</span><span>${icon(Utensils)}${html(roomBudgetText(item.budgetMin,item.budgetMax))}</span></div>
-    <div class="sqTags">${(item.tags||[]).map(tag=>`<span>${html(tag)}</span>`).join('')}</div>
-    ${reasons?`<div class="sqReasons" aria-label="匹配提示">${reasons}</div>`:''}
-    <div class="sqCardFoot">${action}${reportAction}</div>
-  </article>`
+  const sample=item.tags?.includes('香辣')?'spicy':item.tags?.includes('清淡')?'fish':'chicken'
+  return `<article class="buddyListing" data-listing-id="${html(item.id)}"><img alt="" src="${examples[sample]}">
+    <div><h3>${html(item.hostName)}的饭局</h3><small>${html(roomTimeText(item.meetAt))} · ${html(item.area)}</small><small>${html(item.tags?.join(' · '))}</small><small>${html(roomBudgetText(item.budgetMin,item.budgetMax))}</small></div>
+    <aside><small>${html(roomSlotsText(item.memberCount))}</small>${action}${reportAction}</aside></article>`
 }
 function roomSquareBoard(){
-  const head=`<div class="sqBoardHead"><div><span class="sqKicker">${icon(Megaphone)}公开招募</span><h2>公开约饭广场</h2><small>不认识也能先看结构化饭卡，申请经房主同意后加入</small></div>${squareMyButton()}</div>
-    <p class="sqBoundary">${icon(Info)}<span>公开房卡不含房间码、成员名单、联系方式或偏好明细。申请与发布需登录，待审和未通过者不能读取房间。</span></p>`
-  if(!origin)return `<section class="sqBoard" aria-label="公开约饭广场">${head}<div class="sqEmpty"><b>连接校园演示服务后浏览公开饭局</b><small>电脑服务提供公开房卡、申请审批与我的约饭；离线版继续保留一期同机和私密邀请说明。</small></div></section>`
+  const head=`<div class="line"><h2>约饭广场</h2>${squareMyButton()}</div>`
   const filters=squareFilters()
   let content=''
   if(squareStatus==='loading'&&!squareItems.length)content=`<div class="sqLoading" role="status" aria-busy="true"><span class="alertSkeleton"></span><div><b>正在读取公开约饭…</b><small>只展示仍在招募、未满员、未结束且未过期的饭局。</small></div></div>`
@@ -879,15 +920,17 @@ function roomSquareBoard(){
     const stale=squareStatus==='stale-error'?`<div class="sqStale" role="alert"><span>刷新失败，显示上次结果。${html(squareError)}</span>${btn('sqRetry','重试','link')}</div>`:''
     const active=Object.values(squareFilter).some(Boolean)
     const pager=ranked.length?`<div class="sqPager" data-loaded="${ranked.length}" data-has-more="${squareHasMore}"><div><b>已显示 ${ranked.length} 场</b><small>${squareHasMore?'还有更多符合当前条件的饭局':'已显示全部符合当前条件的饭局'}</small></div>${squareHasMore?btn('sqLoadMore',icon(squareLoadingMore?RotateCw:Plus)+(squareLoadingMore?'正在加载更多…':squareMoreError?'重试加载更多':'加载更多饭局'),'secondary',squareLoadingMore?'disabled':''):'<span class="sqEnd">已到底</span>'}</div>${squareMoreError?`<div class="sqError compact" role="alert">${icon(CircleAlert)}<div class="grow"><b>加载更多失败</b><small>${html(squareMoreError)}</small></div>${btn('sqLoadMore',icon(RotateCw)+'重试','secondary')}</div>`:''}`:''
-    content=stale+(ranked.length?`<div class="sqList">${ranked.map(squareCard).join('')}</div>${pager}`:`<div class="sqEmpty"><b>${active?'没有符合当前筛选的公开饭局':'暂无可申请的公开饭局'}</b><small>${active?'放宽区域、标签或时段后再看看。':'房主主动发布后会出现在这里；满员、拍板、结束或过期会自动下架。'}</small>${active?btn('sqFilterClear',icon(X)+'清除筛选','secondary'):''}</div>`)
+    content=stale+(ranked.length?`<div class="sqList">${ranked.map(squareCard).join('')}</div>${pager}`:`<div class="sqEmpty"><b>${active?'没有符合当前筛选的公开饭局':'暂无可申请的公开饭局'}</b><small>${active?'放宽区域、标签或时段后再看看。':'房主主动发布后会出现在这里；满员、结束或过期会自动下架。'}</small>${active?btn('sqFilterClear',icon(X)+'清除筛选','secondary'):''}</div>`)
   }
-  return `<section class="sqBoard" aria-label="公开约饭广场"><div class="sqHead">${head}</div><div class="sqFilterBox"><div class="line sqFilterTop"><b>筛选饭局</b><div class="sqFilterActions"><small>${squareLoading?'正在更新…':squareLoadingMore?'正在加载更多…':'游客也可按条件浏览'}</small>${btn('sqRefresh',icon(RotateCw)+'刷新','link',squareLoading?'disabled':'')}</div></div>${filters}</div>${content}<small class="sqPrivacyFoot">匹配提示只针对当前已加载且符合条件的结果排序，不代表对全站未加载饭局的排名；游客和画像不足时按约定时间稳定排序，不显示虚构合拍分。</small></section>`
+  return `<section class="buddySquare" aria-label="公开约饭广场">${head}
+    <details ${Object.values(squareFilter).some(Boolean)?'open':''}><summary>${icon(SlidersHorizontal)}筛选饭局</summary>${filters}</details>
+    ${btn('sqRefresh',icon(RotateCw)+'刷新','link')}${content}</section>`
 }
 function myApplicationCard(app){
   const listing=app.listing||{},canEnter=applicationCanEnter(app),canWithdraw=applicationCanWithdraw(app)
   const action=canWithdraw?btn('sqWithdraw:'+app.id,icon(X)+'撤回申请','chip',squareActionBusy?'disabled':''):canEnter?btn('sqEnterRoom:'+app.roomCode,icon(DoorOpen)+'进入房间','primary sqInlineAction',''):''
   return `<article class="sqMealCard" data-application-id="${app.id}">
-    <div class="sqMealTop"><div class="grow"><b>${html(listing.hostName||'房主')} 发起的饭局</b><small>${html(roomTimeText(listing.meetAt))} · ${html(listing.meetPoint||'集合点')}</small></div><span class="sqStatus ${html(app.status)}">${html(app.statusText||'')}</span></div>
+    <div class="sqMealTop"><div class="grow"><b>${html(listing.hostName||'房主')} 发起的饭局</b><small>${html(roomTimeText(listing.meetAt))} · ${html(listing.area||'附近')}</small></div><span class="sqStatus ${html(app.status)}">${html(app.statusText||'')}</span></div>
     <div class="sqMiniMeta"><span>${html(listing.area||'校园')}</span><span>${html(roomBudgetText(listing.budgetMin,listing.budgetMax))}</span><span>${(listing.tags||[]).slice(0,3).map(tag=>html(tag)).join(' · ')}</span></div>
     ${canEnter?`<div class="sqRoomCodeLine"><small>房间码 · 仅成员可见</small><b>${html(String(app.roomCode).slice(0,3))} ${html(String(app.roomCode).slice(3))}</b></div>`:''}
     ${action?`<div class="sqMealActions">${action}</div>`:''}
@@ -897,7 +940,7 @@ function hostedMealCard(row){
   const code=validRoomCode(row.roomCode)?row.roomCode:''
   const open=!!row.roomOpen&&!!code
   return `<article class="sqMealCard hosted" data-hosted-listing="${html(row.id)}">
-    <div class="sqMealTop"><div class="grow"><b>${html(row.area)} · ${html(row.meetPoint)}</b><small>${html(roomTimeText(row.meetAt))} · ${html(roomSlotsText(row.memberCount))}</small></div><span class="sqStatus ${html(row.status)}">${html(row.statusText||'')}</span></div>
+    <div class="sqMealTop"><div class="grow"><b>${html(row.area)}</b><small>${html(roomTimeText(row.meetAt))} · ${html(roomSlotsText(row.memberCount))}</small></div><span class="sqStatus ${html(row.status)}">${html(row.statusText||'')}</span></div>
     <div class="sqMiniMeta"><span>${html(roomBudgetText(row.budgetMin,row.budgetMax))}</span><span>${(row.tags||[]).map(tag=>html(tag)).join(' · ')}</span>${row.pendingCount?`<span class="sqPendingHint">${row.pendingCount} 份待处理申请</span>`:''}</div>
     ${open?`<div class="sqMealActions">${btn('sqEnterRoom:'+code,icon(DoorOpen)+'进入房间管理','secondary sqInlineAction')}</div>`:''}
   </article>`
@@ -907,7 +950,7 @@ function myMealsSheet(keepScroll=false){
   rootSheet=myMealsSheet
   let body=''
   if(!origin)body=`<div class="sqEmpty"><b>当前离线</b><small>连接校园演示服务后可查看申请进度、已通过饭局与主办记录。</small></div>`
-  else if(!auth.signedIn)body=`<section class="alertGuestGate"><span class="alertGuestIcon">${icon(ClipboardList)}</span><div><b>登录后查看我的约饭</b><p>待处理申请、已通过的饭局、主办记录与历史状态都按账号隔离。</p></div></section>${btn('login',icon(UserRound)+'登录或注册','primary')}`
+  else if(!auth.signedIn)body=`<section class="alertGuestGate"><span class="alertGuestIcon">${icon(ClipboardList)}</span><div><b>登录后查看我的约饭</b><p>待处理申请、已通过的饭局、主办记录与历史状态都按账号隔离。</p></div></section>${btn('login',icon(UserRound)+'登录或注册','primary')}${alertBoundary()}`
   else if(myMealsStatus==='loading'&&!myMeals)body=`<div class="sqLoading" role="status" aria-busy="true"><span class="alertSkeleton"></span><div><b>正在整理我的约饭…</b><small>同步申请进度、已通过饭局与主办记录。</small></div></div>`
   else if(myMealsStatus==='error'&&!myMeals)body=`<div class="sqError" role="alert">${icon(CircleAlert)}<div class="grow"><b>我的约饭读取失败</b><small>${html(myMealsError||'请稍后重试')}</small></div>${btn('sqRefreshMy',icon(RotateCw)+'重试','secondary')}</div>`
   else if(!myMeals)body=`<div class="sqEmpty"><b>暂无记录</b><small>申请公开饭局或发布房间后会显示在这里。</small></div>`
@@ -920,8 +963,8 @@ function myMealsSheet(keepScroll=false){
     const section=(title,note,items,empty)=>`<section class="myMealsSection"><div class="sqSectionHead"><div><h3>${title}</h3><small>${note}</small></div><span class="metaPill">${items.length}</span></div>${items.length?items.join(''):`<div class="sqEmpty compact"><b>${empty}</b></div>`}</section>`
     body=`${stale}<section class="myMealsSummary"><div><small>待处理申请</small><b>${Number(myMeals.counts?.pending||0)}</b></div><div><small>已通过</small><b>${Number(myMeals.counts?.approved||0)}</b></div><div><small>历史记录</small><b>${Number(myMeals.counts?.history||0)}</b></div><div><small>我主办的</small><b>${Number(myMeals.counts?.hosted||0)}</b></div></section>
       ${section('待处理申请','房主处理前可撤回；撤回后在房卡仍公开且未达限额时可重提',pending.map(myApplicationCard),'暂无待处理申请')}
-      ${section('已通过的饭局','通过后才显示房间码；进入后沿用一期候选、投票、拍板、联系方式与提醒',approved.map(myApplicationCard),'还没有已通过的饭局')}
-      ${section('我主办的饭局','每个账号最多同时公开招募 '+ROOM_PUBLISH_LIMIT+' 个房间；满员、拍板、结束或过期自动下架',hosted.map(hostedMealCard),'还没有主办记录')}
+      ${section('已通过的饭局','通过后才显示房间码；进入后同步成员偏好、自动推荐、联系方式与提醒',approved.map(myApplicationCard),'还没有已通过的饭局')}
+      ${section('我主办的饭局','每个账号最多同时公开招募 '+ROOM_PUBLISH_LIMIT+' 个房间；满员、结束或过期自动下架',hosted.map(hostedMealCard),'还没有主办记录')}
       ${section('历史记录','婉拒、撤回、移出、满员、下架、结束或过期的最终状态保留在此',history.map(myApplicationCard),'暂无历史记录')}
       <small class="sqPrivacyFoot">我的约饭仅在当前登录账号下可见；待审、被婉拒、撤回或被移出的申请不会获得房间码。</small>`
   }
@@ -942,7 +985,7 @@ function squareApplySheet(keepScroll=false){
   const scrollY=keepScroll&&dialog.open?dialog.scrollTop:0,item=sqApplyListing,p=sqApplyPrefs
   const chips=(prefix,values,current,label,extra='')=>values.map(value=>{const on=current===value;return btn(prefix+value,label(value),'chip '+(on?'on':''),'aria-pressed="'+on+'" '+extra)}).join('')
   sheet(`${heading('申请加入公开饭局')}
-    <section class="sqApplyTarget"><div class="line"><div><small>申请对象</small><h3>${html(item.hostName)} 发起的饭局</h3></div><span class="sqStatus active">${html(roomSlotsText(item.memberCount))}</span></div><p>${html(roomTimeText(item.meetAt))} · ${html(item.meetPoint)} · ${html(roomBudgetText(item.budgetMin,item.budgetMax))}</p><div class="sqTags">${(item.tags||[]).map(tag=>`<span>${html(tag)}</span>`).join('')}</div></section>
+    <section class="sqApplyTarget"><div class="line"><div><small>申请对象</small><h3>${html(item.hostName)} 发起的饭局</h3></div><span class="sqStatus active">${html(roomSlotsText(item.memberCount))}</span></div><p>${html(roomTimeText(item.meetAt))} · ${html(item.area)} · ${html(roomBudgetText(item.budgetMin,item.budgetMax))}</p><div class="sqTags">${(item.tags||[]).map(tag=>`<span>${html(tag)}</span>`).join('')}</div></section>
     <p class="sqApplyNotice">${icon(Info)}<span>以下预算、口味等申请标签只会提供给房主审批并作为通过后的初始偏好，不显示在公开房卡上。通过前你看不到房间码、成员、动态和联系方式。</span></p>
     <h4>预算上限</h4><div class="options sqApplyOptions" role="group" aria-label="申请预算">${chips('sqApplyBudget:',ROOM_SQUARE_BUDGETS,p.budget,b=>b+' 元内')}</div>
     <h4>口味</h4><div class="options sqApplyOptions" role="group" aria-label="申请口味">${chips('sqApplyTaste:',ROOM_SQUARE_TASTES,p.taste,t=>t)}</div>
@@ -955,8 +998,8 @@ function squareApplySheet(keepScroll=false){
 }
 function openSquareApply(id){
   if(!origin||!auth.signedIn){login(()=>openSquareApply(id));return}
-  const item=squareItems.find(row=>row.id===id)
-  if(!item){say('该饭局可能已下架，请刷新广场');loadRoomSquare(true);return}
+  const item=(screen==='feed'?feedRooms:squareItems).find(row=>row.id===id)
+  if(!item||item.meetAt<=Date.now()){say('该饭局已过期或已下架');if(screen==='feed')loadFeedRooms();else loadRoomSquare(true);return}
   sqApplyListing=item;sqApplyPrefs={...state.prefs,avoid:[...(state.prefs.avoid||[])]};sqApplyError='';sqApplyBusy=false
   parentSheet=null;squareApplySheet()
 }
@@ -978,7 +1021,7 @@ function squareReportSheet(keepScroll=false){
   if(!sqReportListing)return
   const scrollY=keepScroll&&dialog.open?dialog.scrollTop:0,item=sqReportListing
   sheet(`${heading('举报公开房卡')}
-    <section class="sqApplyTarget"><small>被举报房卡</small><h3>${html(item.hostName)} 发起的饭局</h3><p>${html(roomTimeText(item.meetAt))} · ${html(item.meetPoint)} · ${html(item.area)}</p></section>
+    <section class="sqApplyTarget"><small>被举报房卡</small><h3>${html(item.hostName)} 发起的饭局</h3><p>${html(roomTimeText(item.meetAt))} · ${html(item.area)}</p></section>
     <p class="sqApplyNotice">${icon(Flag)}<span>举报只提交给管理员复核，不会公开举报人。管理员可驳回举报或下架公开内容；同一账号对同一房卡只能举报一次。</span></p>
     <h4>受控举报理由</h4><div class="sqReportReasons" role="group" aria-label="举报理由">${ROOM_REPORT_REASONS.map(reason=>btn('sqReportReason:'+reason.code,html(reason.label),'chip '+(sqReportReason===reason.code?'on':''),'aria-pressed="'+(sqReportReason===reason.code)+'"')).join('')}</div>
     ${sqReportError?`<p class="roomError" role="alert">${html(sqReportError)}</p>`:''}
@@ -988,7 +1031,7 @@ function squareReportSheet(keepScroll=false){
 }
 function openSquareReport(id){
   if(!origin||!auth.signedIn){login(()=>openSquareReport(id));return}
-  const item=squareItems.find(row=>row.id===id)
+  const item=(screen==='feed'?feedRooms:squareItems).find(row=>row.id===id)
   if(!item){say('该房卡已不在公开广场');loadRoomSquare(true);return}
   sqReportListing=item;sqReportReason='';sqReportError='';sqReportBusy=false;parentSheet=null;squareReportSheet()
 }
@@ -1038,45 +1081,29 @@ function roomRemaining(info){
   const hours=Math.floor(left/3600000),mins=Math.floor(left%3600000/60000)
   return hours?`剩余约 ${hours} 小时${mins?` ${mins} 分`:''}`:`剩余约 ${Math.max(1,mins)} 分钟`
 }
-function roomConflictReason(members,now=Date.now()){
-  const signals=crowdSignals()
-  const empty=members.filter(m=>select(m.prefs,[],state.report,now,{signals}).length===0)
-  if(empty.length)return html(empty.map(m=>m.username).join('、'))+' 在约定时间没有可选菜，请适当放宽预算、步行范围或口味。'
-  return '每个人都能选到菜，但按约定时间的营业状态，这些菜不在同一个地点。可以试试放宽步行范围或调整口味。'
-}
-function roomDishChoice(member,placeId,at,signals=crowdSignals()){
-  const swapped=Array.isArray(member?.swapped)?member.swapped.map(String):[],used=new Set(swapped)
-  const options=select(member.prefs,[],state.report,at,{signals}).filter(m=>m.place.id===placeId)
-  const fresh=options.filter(m=>!used.has(m.id))
-  return {dish:nextRoomDish(options,swapped)||options[0]||null,options,fresh,used}
-}
-function roomDecisionCard(info){
-  const decision=info.decision
-  if(!decision)return ''
-  const at=Number(info.meetAt)||Date.now(),mine=auth.user?.id
-  const pick=decision.picks.find(item=>item.userId===mine)
-  const decidedAt=Number(decision.decidedAt)||0
-  const eaten=!!pick&&state.history.some(item=>item.id===pick.dish&&Number(item.at)===decidedAt)
-  const rows=decision.picks.map((item,index)=>`<article class="roomDecisionPick${item.userId===mine?' me':''}">
-    <span class="roomPickNo" aria-hidden="true">${index+1}</span>
-    <div class="grow"><b>${html(item.username)}${item.userId===mine?' · 我':''}</b><small>${html(item.dishName)}</small></div>
-  </article>`).join('')
-  return `<section class="roomDecisionCard" aria-label="拍板结果">
-    <div class="roomDecisionHead"><div><small>拍板结果</small><h2>${html(decision.placeName)}</h2></div><span class="metaPill">已拍板</span></div>
-    <div class="roomDecisionMeta">
-      <div><small>约定时间</small><b>${html(roomTimeText(at))}</b></div>
-      <div><small>集合点</small><b>${html(info.meetPoint)}</b></div>
-      <div><small>拍板人</small><b>${html(decision.decidedByName)}</b></div>
-    </div>
-    <h3 class="roomDecisionTitle">每人的菜</h3>
-    <div class="roomDecisionPicks">${rows}</div>
-    <div class="roomDecisionActions">
-      ${btn('roomCopy:result','复制结果卡','secondary')}
-      ${btn('roomCopy:invite','复制邀请文案','secondary')}
-      ${btn('roomAte',eaten?'已记入我的记录':roomAteBusy?'正在记录…':'我吃了',eaten?'secondary roomAteDone':'primary',eaten||roomAteBusy?'disabled':'')}
-    </div>
-    <small>每人手动点“我吃了”才会记入自己的用餐记录；不会自动写入，也不等同于真实消费账单。</small>
-  </section>`
+let buddyIndex=0
+const readyMembers=info=>info.members.filter(m=>m.prefsReady!==false)
+const roomSignature=info=>JSON.stringify([info.code,info.meetAt,info.members.map(m=>[m.id,m.prefsReady,m.prefs])])
+async function loadRoomRecommendations(info=room){
+  if(!origin||!auth.signedIn||!info?.code||info.closed)return
+  if(!readyMembers(info).length){
+    roomRecoSeq++;roomRecoCache={signature:'',items:[]};return
+  }
+  const signature=roomSignature(info)
+  if(roomRecoCache.signature===signature&&!(roomRecoCache.retryAt<=Date.now()))return
+  const seq=++roomRecoSeq,owner=auth.user
+  buddyIndex=0
+  roomRecoCache={signature,loading:true,items:[]}
+  try{
+    const data=await request(origin+'/api/rooms/'+encodeURIComponent(info.code)+'/recommendations',roomRead)
+    if(seq!==roomRecoSeq||owner!==auth.user||!room||roomSignature(room)!==signature)return
+    if(data.revision>room.revision){roomRecoCache={signature:'',items:[]};pollRoom();return}
+    roomRecoCache={signature,items:data.items.slice(0,3)}
+  }catch(err){
+    if(seq!==roomRecoSeq||owner!==auth.user)return
+    roomRecoCache={signature,error:err.message||'连接失败',items:[],retryAt:Date.now()+2500}
+  }
+  if(screen==='group'&&!solo&&roomMode==='online')render()
 }
 function roomContactSection(info){
   const mine=info.members.find(member=>member.id===auth.user?.id)
@@ -1114,71 +1141,43 @@ function roomActivitySection(info){
     <p>${html(event.text||'')}</p>
   </article>`).join('')
   return `<section class="roomActivity" aria-label="房间短语与动态">
-    <div class="line"><div><h3>约饭动态</h3><small>只支持预设短语，不提供自由聊天 · 最近 ${events.length}/20 条</small></div></div>
-    <div class="roomPhraseRow" role="group" aria-label="发送预设短语">${ROOM_PHRASES.map(phrase=>btn('roomSay:'+phrase,html(phrase),'chip',roomBusy?'disabled':'')).join('')}</div>
+    <div class="line"><h3>约饭动态</h3>${btn('buddyPhrases','发短语','link')}</div>
     <div class="roomActivityStrip" role="log" aria-live="polite" aria-label="房间动态条">${eventRows||'<div class="roomActivityEmpty">暂无房间动态。发送上方预设短语后，房间成员都会看到。</div>'}</div>
   </section>`
-}function roomCandidateCard(info,match,at,signals,selectedId){
-  const place=match.place,summary=roomVoteSummary(info.members,place.id),mine=auth.user?.id
-  const mineMember=info.members.find(member=>member.id===mine),myVote=String(mineMember?.votes?.[place.id]||'')
-  const active=place.id===selectedId,locked=!!info.decision||roomBusy
-  const openStatus=status(place,state.report,at),open=openStatus==='营业时段'||openStatus==='已出摊'
-  const where=[place.shop&&place.shop!==place.name?place.shop:'',place.location].filter(Boolean).join(' · ')
-  return `<article class="roomCandidate${active?' selected':''}">
-    ${btn('roomCandidate:'+place.id,`<span class="grow"><b>${html(place.name)}</b><small>${html(where)} · 步行 ${place.mins} 分钟</small></span>`+(active?icon(Check):icon(ChevronRight)),'roomCandidatePick','aria-pressed="'+active+'"')}
-    <p class="roomCandidateStatus"><span class="roomStatusDot ${open?'open':'rest'}"></span>按约定时间 ${html(roomTimeText(at))}：${html(openStatus)}</p>
-    <div class="roomVoteSummary" aria-label="${html(place.name)} 的票数"><span>想去 ${summary['想去']}</span><span>都行 ${summary['都行']}</span><span>不想去 ${summary['不想去']}</span><b>我的投票：${html(myVote||'未投')}</b></div>
-    <div class="roomVoteActions" role="group" aria-label="给${html(place.name)}投票">${ROOM_VOTES.map(vote=>btn('roomVote:'+place.id+':'+vote,vote,'chip '+(myVote===vote?'on':''),'aria-pressed="'+(myVote===vote)+'" '+(locked?'disabled':''))).join('')}</div>
-  </article>`
 }
 function roomTogether(info){
-  if(info.members.length<2)return `<section class="roomWaiting"><h3>等待饭搭子加入</h3><p>把房间码或邀请文案发给同学。对方加入后，这里会列出全部共同候选地点，并按每个人的偏好和约定时间计算。</p><small>最多 5 人 · 约定时间最多提前 24 小时</small></section>`
-  const at=Number(info.meetAt)||Date.now(),signals=crowdSignals()
-  const matches=together(info.members.map(m=>m.prefs),state.report,at,signals)
-  if(!matches.length)return `<section class="blank roomConflict"><h3>暂时没有共同地点</h3><p>${roomConflictReason(info.members,at)}</p><small>每位成员都可以点“修改偏好”，调整后会自动重新计算。</small></section>`
-  if(info.decision?.place)roomCandidate=info.decision.place
-  if(!matches.some(match=>match.place.id===roomCandidate))roomCandidate=matches[0].place.id
-  const selected=matches.find(match=>match.place.id===roomCandidate)||matches[0],place=selected.place
-  const mine=auth.user?.id,isHost=info.host===mine,decided=!!info.decision
-  const picks=info.members.map(member=>({member,...roomDishChoice(member,place.id,at,signals)}))
-  const allHaveDish=picks.every(item=>item.dish)
-  const rows=picks.map(({member,dish,fresh,used})=>{
-    const isMine=member.id===mine
-    const canSwap=!decided&&isMine&&dish&&fresh.length>1&&used.size<3&&!roomBusy
-    const label=decided?'已拍板':used.size>=3?'已换 3 道':fresh.length<=1?(used.size?'已轮换':'仅一道可选'):'换一道'
-    return `<article class="roomPick${isMine?' me':''}">
-      <span class="roomAvatar" aria-hidden="true">${html(Array.from(member.username)[0]||'?')}</span>
-      <div class="grow"><b>${html(member.username)}${isMine?' · 我':''}</b><small>${dish?html(dish.name)+' · ¥'+dish.price+' · '+html(dish.taste):'当前没有符合条件的一道菜'}</small></div>
-      ${isMine?btn('roomSwap:'+place.id+':'+(dish?.id||''),label,'secondary roomSwap',canSwap?'':'disabled'):'<span class="roomSwapHint">本人在自己设备换菜</span>'}
-    </article>`
+  const count=readyMembers(info).length,total=info.members.length
+  if(!count)return `<div class="buddyWait">${icon(Clock3)} 填写偏好后查看推荐</div>`
+  const temp=count<total||total===1
+  const heading=temp?'临时推荐':'大家都能吃的店'
+  const summary=`已综合 ${count}/${total} 位成员的偏好`
+  if(roomRecoCache.signature!==roomSignature(info)||roomRecoCache.loading)return '<p role="status">正在匹配餐厅…</p>'
+  if(roomRecoCache.error)return `<div role="alert">${html(roomRecoCache.error)}${btn('buddyRetry','重试','link')}</div>`
+  const matches=roomRecoCache.items
+  if(!matches.length)return `<section class="blank roomConflict"><h3>暂时没有符合条件的餐厅</h3><p>${summary}，试试调整步行范围或预算。</p></section>`
+  const active=buddyIndex%matches.length,{place,picks,statusText}=matches[active]
+  const prices=picks.map(p=>p.dish.price),low=Math.min(...prices),high=Math.max(...prices)
+  const rows=picks.map(({member,dish})=>{
+    const content=picture(dish,'buddyThumb',true)+`<small>${member.id===auth.user.id?'我':html(member.username)}</small><b>${html(dish.name)}</b><span>¥${fmtPrice(dish.price)}</span>`
+    return meals.some(m=>m.id===dish.id)?btn('dish:'+html(dish.id),content+icon(ChevronRight),'buddyDish'):`<div class="buddyDish">${content}</div>`
   }).join('')
-  const openStatus=status(place,state.report,at)
-  return `${roomDecisionCard(info)}
-    <section class="roomCandidates" aria-label="全部共同候选地点">
-      <div class="line below"><div><h3>共同候选 · ${matches.length} 处</h3><small>全部共同地点均可切换；票数实时同步</small></div><span class="metaPill">全员可见</span></div>
-      <div class="roomCandidateList">${matches.map(match=>roomCandidateCard(info,match,at,signals,place.id)).join('')}</div>
-    </section>
-    <section class="panel roomSelectedPlan" aria-label="当前候选地点和每人的菜">
-      <div class="line"><div><small>当前候选</small><h2>${html(place.name)}</h2></div>${btn('locate:'+place.id,icon(MapPin)+'地图','link')}</div>
-      <p>${hours(place)} · 按约定时间 ${html(roomTimeText(at))}：${html(openStatus)}</p>
-      <h3>每人一道菜</h3>
-      <div class="roomPicks">${rows}</div>
-      ${isHost&&!decided?`<div class="roomDecideActions">${btn('roomDecide:'+place.id,'拍板这个地点','primary roomDecide',allHaveDish&&!roomBusy?'':'disabled')}<small>拍板后会生成全员可见的结果卡；每人必须手动点“我吃了”才会写入自己的记录。</small></div>`:''}
-      ${!isHost&&!decided?'<small class="roomDecideHint">房主可以参考投票和每人的菜，再决定拍板地点。</small>':''}
-    </section>`
-}function localGroup(){
-  const result=together(group,state.report,Date.now(),crowdSignals())[0]
-  return `<div class="line below"><h3>一起吃 · ${group.length} 人</h3><div>${btn('less',icon(Minus),'round','aria-label="减少成员"')} ${btn('more',icon(Plus),'round','aria-label="增加成员"')}</div></div>
-    ${group.map((p,i)=>`<div class="person"><b>${i+1} 号</b>${btn('person:'+i,p.budget+' 元内 · '+p.taste+' · '+(p.avoid.length?'忌口 '+p.avoid.length:'无忌口')+icon(ChevronRight),'location')}</div>`).join('')}
-    ${result?`<section class="panel"><h2>一起去${result.place.name}</h2><p>${hours(result.place)} · ${status(result.place,state.report)}</p>
-    ${result.picks.map((m,i)=>row(m,(i+1)+' 号 · '+m.taste)).join('')}
-    ${btn('locate:'+result.place.id,'在地图上看','primary')}</section>`:'<section class="blank"><h3>找不到共同地点</h3><p>有人没有符合条件的菜，或合适的菜在不同地点。试试调整预算或口味。</p></section>'}`
+  const arrows=matches.length>1?btn('buddyStep:-1',icon(ChevronLeft),'','aria-label="上一家"')+(active+1)+' / '+matches.length+btn('buddyStep:1',icon(ChevronRight),'','aria-label="下一家"'):''
+  const deckClass='buddyDeck buddyDeckFlat'
+  return `<section class="roomRecommendationList" aria-label="系统整理了 ${Math.min(matches.length,3)} 家推荐">
+    <div class="line"><h2>${heading}</h2><span class="buddyArrows">${arrows}</span></div>
+    ${temp?`<small>${summary}</small>`:''}
+    <div class="${deckClass}" data-count="${matches.length}" aria-live="polite">
+      <article>${picture(picks[0].dish,'buddyPhoto')}
+      <div class="line"><h3>${html(place.name)}</h3><strong>¥${fmtPrice(low)}${low===high?'':' 至 ¥'+fmtPrice(high)}</strong></div>
+      <div class="line"><small>${html(place.location)} · 步行 ${place.mins} 分钟</small>${btn('locate:'+html(place.id),icon(MapPin)+'地图','link')}</div>
+      <small>${html(statusText)} · ${count} 人都在预算内</small>${rows}</article>
+    </div></section>`
 }
 async function refreshCurrentRoom(code=room?.code){
   if(!origin||!auth.signedIn||!validRoomCode(code))return null
-  const owner=auth.user,data=await request(origin+'/api/rooms/'+encodeURIComponent(code))
-  if(owner!==auth.user||!room||room.code!==code)return null
-  room=data;roomError='';return data
+  const owner=auth.user,data=await request(origin+'/api/rooms/'+encodeURIComponent(code),roomRead)
+  if(owner!==auth.user||!room||room.code!==code||data.revision<room.revision)return null
+  updateRoomSnapshot(data);loadRoomRecommendations(data);roomError='';return data
 }
 async function loadRoomApplications(code=room?.code,force=false,quiet=false){
   if(!origin||!auth.signedIn||!room||room.host!==auth.user?.id||!validRoomCode(code))return
@@ -1212,7 +1211,7 @@ function roomListingSection(info){
   const canWithdraw=item&&['active','full'].includes(item.status)
   return `<section class="roomListingPanel" aria-label="公开约饭发布设置">
     <div class="line"><div><h3>公开约饭广场</h3><small>${item?html(item.statusText)+(item.tags?.length?' · '+html(item.tags.join('、')):''):'当前默认私密，仅凭 6 位房间码邀请'}</small></div><span class="metaPill">${item?'已发布':'私密'}</span></div>
-    <p>只有你主动发布后才会出现在广场；只公开时间、集合点、余位、预算范围和所选标签，不公开房间码、成员、申请列表、动态或联系方式。</p>
+    <p>只有你主动发布后才会出现在广场；只公开时间、所在区域、余位、预算范围和所选标签，不公开房间码、成员、申请列表、动态或联系方式。</p>
     <div class="roomListingActions">${canEdit?btn('roomListingOpen',item?'修改公开设置':'发布到公开约饭广场','primary',roomBusy?'disabled':''):''}${canWithdraw?btn('roomListingWithdraw','停止招募 / 撤回公开','secondary',roomBusy?'disabled':''):''}</div>
     ${item?.status==='full'?`<small>当前已满员并自动从广场下架；普通成员退出或移出后，余位恢复且仍愿招募时会重新出现。</small>`:''}
     ${item?.status==='withdrawn'?`<small>已停止招募。重新发布前不会出现在广场，也不会恢复已结束的历史申请。</small>`:''}
@@ -1241,19 +1240,20 @@ function roomApplicationsSection(info){
 function roomListingSheet(keepScroll=false){
   if(!room)return
   const scrollY=keepScroll&&dialog.open?dialog.scrollTop:0,count=roomListingTags.length
-  sheet(`${heading(room.listing?'修改公开招募设置':'发布到公开约饭广场')}
-    <p class="sqApplyNotice">${icon(Megaphone)}<span>新建房间默认私密。只有你在这里主动发布后，才会出现在公开约饭广场；随时可停止招募或撤回。</span></p>
-    <section class="sqApplyTarget"><div class="line"><div><small>将公开的结构化摘要</small><h3>${html(room.meetPoint)} · ${html(roomTimeText(room.meetAt))}</h3></div><span class="metaPill">${room.members.length}/5 人</span></div><p>${html(roomSlotsText(room.members.length))} · 预算范围按当前成员偏好自动汇总 · 不含房间码与偏好明细</p></section>
+  sheet(`${heading(sharingRoom?'发布到动态':room.listing?'修改公开招募设置':'发布到公开约饭广场')}
+    <p class="sqApplyNotice">${icon(Megaphone)}<span>${sharingRoom?'确认后，动态和约饭广场会显示你的昵称、约饭时间、区域、余位、预算范围和标签。其他同学需申请加入，由你审批。':room.listing?.sharedToFeed?'修改会同步到动态和约饭广场。':'发布后会出现在约饭广场，可随时停止招募。'}</span></p>
+    <section class="sqApplyTarget"><div class="line"><div><small>集合点仅房间内可见</small><h3>${html(room.meetPoint)} · ${html(roomTimeText(room.meetAt))}</h3></div><span class="metaPill">${room.members.length}/5 人</span></div><p>${html(roomSlotsText(room.members.length))} · 预算范围按当前成员偏好自动汇总 · 不含房间码与偏好明细</p></section>
     <h4>约饭标签 · 已选 ${count}/${ROOM_TAG_LIMIT}</h4>
     <div class="roomListingTagGrid options" role="group" aria-label="选择公开约饭标签">${ROOM_SQUARE_TAGS.map(tag=>{const on=roomListingTags.includes(tag);return btn('roomListingTag:'+tag,html(tag),'chip '+(on?'on':''),'aria-pressed="'+on+'"')}).join('')}</div>
-    <small>标签只能从受控白名单选择，至少 1 个、最多 ${ROOM_TAG_LIMIT} 个；不支持自由文本公帖。</small>
+    <small>请选择 1 到 ${ROOM_TAG_LIMIT} 个标签。房间码、成员和联系方式不会公开。</small>
     ${roomListingError?`<p class="roomError" role="alert">${html(roomListingError)}</p>`:''}
-    <div class="actions"><button type="button" class="secondary" data-act="close">取消</button>${btn('roomListingSubmit',roomListingBusy?'正在保存…':room.listing?'保存并公开招募':'确认发布','primary',roomListingBusy?'disabled':'')}</div>
-    <small>每个账号最多同时公开招募 ${ROOM_PUBLISH_LIMIT} 个房间；满员、拍板、结束、过期或被管理员下架后不会继续出现在广场。</small>`)
+    <div class="actions"><button type="button" class="secondary" data-act="close">取消</button>${btn('roomListingSubmit',roomListingBusy?'正在保存…':sharingRoom?'确认发布':room.listing?'保存并公开招募':'确认发布','primary',roomListingBusy?'disabled':'')}</div>
+    <small>每个账号最多同时公开招募 ${ROOM_PUBLISH_LIMIT} 个房间；满员、结束、过期或被管理员下架后不会继续出现在广场。</small>`)
   if(keepScroll)dialog.scrollTop=scrollY
 }
-function openRoomListingSheet(){
+function openRoomListingSheet(toFeed=false){
   if(!room||room.host!==auth.user?.id||roomBusy)return
+  sharingRoom=toFeed
   roomListingTags=Array.isArray(room.listing?.tags)?[...room.listing.tags]:[]
   roomListingError='';roomListingBusy=false;parentSheet=null;roomListingSheet()
 }
@@ -1263,9 +1263,13 @@ async function submitRoomListing(){
   const owner=auth.user,code=room.code,tags=[...roomListingTags]
   roomListingBusy=true;roomListingError='';roomListingSheet(true)
   try{
-    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/listing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tags})})
+    const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/listing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tags,shareToFeed:sharingRoom})})
     if(owner!==auth.user||!room||room.code!==code)return
-    roomListingBusy=false;room.listing=data.listing;dialog.close();parentSheet=rootSheet=null;render();say('已发布到公开约饭广场')
+    roomListingBusy=false;room.listing=data.listing
+    if(sharingRoom&&!room.listing.sharedToFeed)throw Error('已发布到广场，动态未同步，请更新服务后重试')
+    dialog.close();parentSheet=rootSheet=null
+    if(sharingRoom){changeTab('feed');refreshFeed();say('约饭邀请已发布到动态')}
+    else{render();say('已发布到公开约饭广场')}
     refreshCurrentRoom(code).then(()=>{if(!dialog.open&&screen==='group')render()}).catch(()=>{})
     loadRoomApplications(code,true);loadRoomSquare(true);loadMyMeals(true);refreshAlerts()
   }catch(err){
@@ -1279,7 +1283,7 @@ async function withdrawRoomListing(){
   try{
     const data=await request(origin+'/api/rooms/'+encodeURIComponent(code)+'/listing/withdraw',{method:'POST'})
     if(owner!==auth.user||!room||room.code!==code)return
-    room.listing=data.listing;say('已停止公开招募并撤回房卡')
+    room.listing=data.listing;feedRooms=feedRooms.filter(row=>row.id!==data.listing.id);say('已停止公开招募并撤回房卡')
     refreshCurrentRoom(code).then(()=>{if(!dialog.open&&screen==='group')render()}).catch(()=>{})
     loadRoomApplications(code,true);loadRoomSquare(true);loadMyMeals(true);refreshAlerts()
   }catch(err){if(owner===auth.user){roomError=err.message||'撤回失败，请重试';say(roomError)}}
@@ -1326,51 +1330,55 @@ async function confirmRoomKick(){
     Promise.allSettled([loadRoomApplications(code,true),loadRoomSquare(true),loadMyMeals(true),refreshAlerts()])
   }catch(err){if(owner===auth.user){roomKickBusy=false;roomKickError=err.message||'移出失败，请重试';roomKickSheet(true)}}
 }
-function roomMeetCard(info){
-  const now=Date.now(),at=Number(info.meetAt)||now,mine=auth.user?.id,isHost=info.host===mine
-  const code=info.code
-  return `<section class="roomMeetCard" aria-label="本次约饭信息">
-    <div class="roomMeetHead"><div><small>约定时间</small><strong class="roomMeetTime">${html(roomTimeText(at,now))}</strong></div><span class="metaPill">最多提前 24 小时</span></div>
-    <div class="roomMeetGrid">
-      <div><small>集合点</small><b>${html(info.meetPoint||'待确认')}</b></div>
-      <div><small>当前人数</small><b>${info.members.length}/5 人</b></div>
-      <div><small>房间码</small><b class="roomMeetCode">${code.slice(0,3)} ${code.slice(3)}</b></div>
-    </div>
-    <div class="roomMeetActions">${isHost?btn('roomPlanEdit','修改时间/集合点','secondary',roomBusy||info.decision?'disabled':''):''}${btn('roomCopy:invite','复制邀请文案','primary',roomBusy?'disabled':'')}</div>
-  </section>`
+function buddyInvite(){
+  if(!room||room.closed)return
+  const code=room.code,link=roomInviteLink(origin||location.origin,code)
+  const host=room.host===auth.user?.id,shared=room.listing?.sharedToFeed
+  const available=!room.decision&&room.members.length<5&&room.listing?.status!=='blocked'
+  const publish=host&&available?btn('roomFeedOpen',icon(Newspaper)+(shared?'更新动态邀请':'发布到动态'),'publishRoom'):''
+  sheet(heading('邀请饭搭子')+`<div class="shareInvite">${publish}<div class="roomQr">${roomQrSvg(link)}</div>
+    <div class="roomCode">${html(code)}</div><small>仅分享给想直接邀请的同学</small>
+    <div class="actions">${btn('roomCopy:code','复制房间码','secondary')}${btn('roomCopy:link','复制邀请链接','secondary')}</div>${btn('roomCopy:invite','复制邀请文案','primary wide')}</div>`)
 }
-function cloudGroup(){
-  if(!origin)return `<section class="blank">${icon(UsersRound)}<h2>连接后一起跨设备选餐</h2><p>当前是离线预览。连接电脑提供的校园演示服务后，就能创建房间、约定时间与集合点，并同步每个人的偏好。</p></section>`
-  if(!auth.signedIn)return `<section class="roomHero"><div class="roomIcon">${icon(UsersRound)}</div><h2>登录后创建或加入约饭房间</h2><p>跨设备房间用账号确认每位成员，偏好只同步给同一房间的同学。</p>
-    ${pendingRoom?invitePreviewNote(pendingRoom,'inviteBanner'):''}
-    <div class="actions">${pendingRoom?btn('roomJoin','登录并加入 '+html(pendingRoom),'primary'):btn('roomCreate','登录并创建房间','primary')}${pendingRoom?btn('roomCreate','先登录，再创建我的房间','secondary wide'):''}</div></section>`
-  if(!room){
-    const approved=(myMeals?.applications||[]).find(applicationCanEnter)
-    const approvedCard=approved?`<section class="panel roomApprovedShortcut" aria-label="已通过的公开饭局"><div class="line"><div><small>已通过的公开饭局</small><h3>${html(approved.listing?.hostName||'房主')} 发起的饭局</h3><small>${html(roomTimeText(approved.listing?.meetAt))} · ${html(approved.listing?.meetPoint||'集合点')}</small></div><span class="metaPill">可进入</span></div>${btn('sqEnterRoom:'+approved.roomCode,icon(DoorOpen)+'进入我的房间','primary')}</section>`:''
-    return approvedCard+`<section class="roomHero"><div class="roomIcon">${icon(UsersRound)}</div><h2>各用一台手机，先约好再出发</h2><p>创建房间后约定最多提前 24 小时的时间与校园集合点，再分享 6 位房间码。每位成员设置自己的预算、步行、口味和忌口，最多 5 人。</p>
-    ${pendingRoom?invitePreviewNote(pendingRoom,'inviteBanner'):''}</section>
-    ${roomError?`<p class="roomError" role="alert">${html(roomError)}</p>`:''}
-    <section class="panel roomCreate"><div class="line"><h3>创建约饭房间</h3><span class="metaPill">房主</span></div><p>先选择约定时间和白名单集合点，再使用当前偏好：${html(prefsSummary(state.prefs))}</p>${btn('roomCreate',roomBusy?'正在创建…':'设置约饭计划','primary',roomBusy?'disabled':'')}</section>
-    <section class="panel roomJoin"><h3>加入同学的房间</h3><label for="roomCodeInput">6 位房间码</label><div class="roomJoinRow"><input id="roomCodeInput" name="roomCode" type="text" value="${html(roomJoinCode)}" maxlength="6" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="6 位房间码" ${roomBusy?'disabled':''}>${btn('roomJoin','加入','primary',roomBusy?'disabled':'')}</div><small>不区分大小写，不含 I、O、0、1。</small></section>`
-  }
-  if(room.closed)return `<section class="roomEnded">${icon(Clock3)}<h2>房间 ${html(room.code)} 已结束</h2><p>房主已经结束本次饭搭子，其他成员下一次同步时也会看到结束状态。</p>${btn('roomClear','返回房间入口','primary')}</section>`
-  const code=room.code,link=roomInviteLink(origin||location.origin,code),qr=roomQrSvg(link)
-  const mine=auth.user?.id
-  return roomMeetCard(room)+`<section class="roomCard"><div class="roomTop"><div><small>房间码</small><div class="roomCode" aria-label="房间码 ${code}">${code.slice(0,3)} ${code.slice(3)}</div><small>${room.members.length}/5 人 · 有效至 ${html(new Date(room.expires).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}))} · ${roomRemaining(room)}</small></div>${btn('roomCopy:code','复制房间码','secondary',roomBusy?'disabled':'')}</div>
-    <div class="roomInviteGrid"><div class="roomQr" aria-label="房间 ${code} 的邀请二维码">${qr}</div><div class="roomInviteInfo"><b>扫码或转发给同学</b><code class="roomLink">${html(link)}</code>${btn('roomCopy:link','复制邀请链接','secondary',roomBusy?'disabled':'')}</div></div></section>
-    ${roomError?`<p class="roomError" role="alert">${html(roomError)}</p>`:''}
-    ${roomListingSection(room)}
-    ${roomApplicationsSection(room)}
-    <section class="roomMembers"><div class="line below"><h3>成员 · ${room.members.length}/5</h3><small>${room.members.length>=5?'已满 5 人':'偏好实时同步'}</small></div>
-      ${room.members.map(m=>`<article class="roomMember${m.id===mine?' me':''}"><span class="roomAvatar" aria-hidden="true">${html(Array.from(m.username)[0]||'?')}</span><div class="grow"><div class="roomMemberName"><b>${html(m.username)}</b>${m.id===room.host?'<span class="metaPill">房主</span>':''}${m.id===mine?'<span class="metaPill">我</span>':''}</div><small>${html(prefsSummary(m.prefs))}</small></div>${m.id===mine?btn('roomEdit','修改偏好','link',roomBusy?'disabled':''):room.host===mine&&!room.decision?btn('roomKick:'+m.id,icon(UserMinus)+'移出','link roomKick',roomBusy||squareActionBusy?'disabled':''):''}</article>`).join('')}</section>
-    ${roomContactSection(room)}
+function buddyJoin(){
+  sheet(heading('加入约饭')+`<div class="roomJoinRow"><input id="roomCodeInput" maxlength="12" placeholder="6 位房间码" aria-label="6 位房间码" value="${html(roomJoinCode)}" autocomplete="off">${btn('roomJoin','加入','primary')}</div>`)
+  const input=dialog.querySelector('input')
+  input.addEventListener('input',onRoomCodeInput)
+  input.focus()
+}
+function buddyRoom(){
+  const mine=auth.user.id,host=room.host===mine,me=room.members.find(m=>m.id===mine)
+  const ready=readyMembers(room).length,total=room.members.length
+  const members=room.members.map(m=>`<div title="${html(m.username)}"><b>${html(Array.from(m.username)[0])}${m.prefsReady!==false?icon(Check):''}</b><span>${m.id===mine?'我':html(m.username)}</span></div>`).join('')
+  const kicks=host?room.members.filter(m=>m.id!==mine).map(m=>btn('roomKick:'+m.id,icon(UserMinus)+'移出 '+html(m.username),'link roomKick')).join(''):''
+  const publicRoom=['active','full'].includes(room.listing?.status)
+  return `<div class="line buddyBar">${btn('roomMode:square',icon(ChevronLeft)+'饭搭子')}<div>${btn('buddyInvite',icon(Share2),'','aria-label="邀请饭搭子" title="邀请饭搭子"')}${btn('buddyManage',icon(Ellipsis),'','aria-label="房间管理" title="房间管理"')}</div></div>
+    <div class="line"><h1>我的约饭</h1><small>${icon(publicRoom?Megaphone:LockKeyhole)} ${publicRoom?'公开招募':'私密房间'}</small></div>
+    <div class="buddyPlan"><strong>${html(roomTimeText(room.meetAt))}</strong>${icon(MapPin)}${html(room.meetPoint)}集合${host?btn('roomPlanEdit',icon(PencilLine),'link','aria-label="修改约饭安排" title="修改约饭安排"'):''}</div>
+    <div class="line"><h3>饭搭子 · ${total} 人</h3><small>${ready===total?'偏好已填齐':ready+' / '+total+' 人已填偏好'}</small></div>
+    <div class="buddyMembers">${members}${total<5?btn('buddyInvite',icon(Plus)+'邀请'):''}</div>
+    ${btn('roomEdit','<b>我的偏好</b><span>'+(me?.prefsReady===false?'填写偏好':html(prefsSummary(me?.prefs||state.prefs)))+'</span>'+icon(ChevronRight),'buddyPrefs',roomBusy?'disabled':'')}
+    ${roomError?`<p role="alert" class="roomError">${html(roomError)}</p>`:''}
     ${roomTogether(room)}
+    ${roomApplicationsSection(room)}
     ${roomActivitySection(room)}
-    <div class="roomFoot"><small id="roomSync" data-state="${roomError?'gap':'ok'}">${roomBusy?'正在同步偏好…':roomError?'同步遇到问题，请重试':'所有人偏好自动同步'}</small>${btn('roomLeave',room.host===mine?'结束房间':'退出房间','secondary wide roomLeave',roomBusy?'disabled':'')}<small>${room.host===mine?'你是房主。结束房间后，其他成员会看到房间已结束。':'退出只会移除你自己，其他成员仍可继续。'}</small></div>`
-}function groupPage(){
-  const modes='<div class="segments roomModes three" role="tablist" aria-label="饭搭子视图">'+[['local','同机轮流'],['square','约饭广场'],['online','我的房间']].map(([m,t])=>btn('roomMode:'+m,t,roomMode===m?'selected':'','role="tab" aria-selected="'+(roomMode===m)+'" aria-pressed="'+(roomMode===m)+'"')).join('')+'</div>'
-  const current=roomMode==='square'?roomSquareBoard():roomMode==='online'?cloudGroup():localGroup()
-  return `<h1>饭搭子</h1><p>同机轮流选、浏览公开约饭广场，或进入自己的房间；三个视图互斥显示。</p>${modes}${current}`
+    <details id="buddyManage"><summary>房间管理与联系方式</summary>
+    ${roomListingSection(room)}${roomContactSection(room)}${kicks}
+    <small>有效至 ${html(roomTimeText(room.expires))}</small>
+    ${btn('roomLeave',host?'结束房间':'退出房间','secondary wide roomLeave',roomBusy?'disabled':'')}</details>
+    <small id="roomSync">${roomBusy?'正在同步…':roomError?'同步遇到问题':'偏好自动同步'}</small>`
+}
+function groupPage(modes){
+  if(room&&roomMode==='online'&&auth.signedIn)return room.closed?`<h2>本次约饭已结束</h2>${btn('roomClear','返回饭搭子','primary')}`:buddyRoom()
+  const ongoing=room&&!room.closed&&auth.signedIn
+  const approved=myMeals?.applications?.find(applicationCanEnter)
+  const actions=ongoing?btn('roomMode:online',icon(UsersRound)+'返回房间 · '+html(roomTimeText(room.meetAt)),'primary'):btn('roomCreate',icon(Plus)+'发起约饭','primary',roomBusy?'disabled':'')+btn('buddyJoin',icon(UserPlus)+'加入约饭','secondary',roomBusy?'disabled':'')
+  return `<div class="line soloTitle"><h1>吃什么<span>?</span></h1>${modes}</div>
+    <section class="buddyHero" style="background-image:linear-gradient(transparent 28%,#241203bd),url(${examples.egg})"><h2>${ongoing?'进行中的约饭':'一起吃饭吧'}</h2><div class="actions">${origin?actions:'当前离线，暂时无法约饭'}</div></section>
+    ${pendingRoom?invitePreviewNote(pendingRoom,'inviteBanner')+btn('roomJoin','加入邀请的房间','primary wide'):''}
+    ${roomError?`<p class="roomError" role="alert">${html(roomError)}</p>`:''}
+    ${!ongoing&&approved?btn('sqEnterRoom:'+approved.roomCode,'申请已通过，进入房间','primary wide'):''}
+    ${origin?roomSquareBoard():''}`
 }
 function tasteCard(){
   if(!origin)return `<section class="panel tasteCard"><div class="line"><h3>我的口味画像</h3><span class="metaPill">离线</span></div><p>连接账号服务后，会根据最近用餐记录归纳可修改的长期画像。</p></section>`
@@ -1644,7 +1652,7 @@ function syncAlertBadge(){
   }else badge?.remove()
 }
 function alertBoundary(){
-  return `<section class="alertBoundary">${icon(CircleAlert)}<div><b>仅应用内前台提醒，不是系统锁屏推送</b><p>打开 App、回到前台或点击刷新后可见；饭搭子在约定时间前 10 分钟生成到点提醒，申请、审批、移出、时间/集合点变化与房主结束也会在这里提示。营业变化为临时演示 / 模拟营业变化，不代表真实营业时段。</p></div></section>`
+  return `<details class="noticeHelp"><summary>仅应用内前台提醒，不是系统锁屏推送</summary><p>打开应用、回到前台或刷新时查看新消息。饭搭子会在约定前 10 分钟提醒你，也会通知申请、审批和房间变动。模拟营业变化仅供演示。</p></details>`
 }
 function alertSubscriptionRow(row){
   const copy=alertTargetCopy(row)
@@ -1669,7 +1677,7 @@ function alertNotificationCard(row){
   const unsubAction=square?btn('myMeals',icon(ClipboardList)+'查看我的约饭','chip'):room?'<span class="alertMuted">随房间状态更新</span>':active?btn('alertUnsub:'+row.targetType+':'+row.targetId,'取消关注','chip'):'<span class="alertMuted">已取消关注</span>'
   const channel=square?'<span class="alertDemoTag">应用内约饭通知</span>':room?'<span class="alertDemoTag">'+(row.state==='upcoming'?'应用内到点提醒':'应用内房间通知')+'</span>':row.demo?'<span class="alertDemoTag">临时演示 / 模拟营业变化</span>':''
   return `<article class="alertNote${unread?' unread':''}" data-alert-id="${row.id}">
-    <div class="alertNoteHead"><span class="alertUnreadDot" aria-hidden="true"></span><div class="grow"><b>${html(copy.title)}</b><small>${html(copy.sub)}</small></div><span class="alertReadState">${unread?'未读':'已读'}</span></div>
+    <div class="alertNoteHead"><span class="noticeSymbol ${room||square?'social':''}">${icon(room||square?UsersRound:Store)}</span><div class="grow"><b>${html(copy.title)}</b><small>${html(copy.sub)}</small></div><span class="alertReadState">${unread?'未读':'已读'}</span></div>
     <p class="alertReason">${html(row.reason)}</p>
     <div class="alertMeta"><span>${html(alertTimeText(row.created))}</span>${channel}</div>
     <div class="alertNoteActions">${readAction}${unsubAction}</div>
@@ -1680,17 +1688,16 @@ function alertAuthenticatedBody(){
   const error=s.error?`<section class="alertError" role="alert">${icon(CircleAlert)}<div class="grow"><b>提醒读取失败</b><small>${html(s.error)}</small></div>${btn('alertRetry',icon(RotateCw)+'重试','secondary alertRetryButton')}</section>`:''
   let records=''
   if(loading)records=`<section class="alertLoading compact" role="status" aria-busy="true"><span class="alertSkeleton"></span><div><b>正在读取提醒…</b><small>仅同步当前账号的订阅与应用内提醒。</small></div></section>`+(notes.length?`<div class="alertNoteList">${notes.map(alertNotificationCard).join('')}</div>`:'')
-  else if(!notes.length&&!s.error)records=`<section class="alertEmpty"><b>暂无提醒</b><small>关注商家或菜品，或参与公开约饭与饭搭子房间后，申请审批、状态变化与到点提醒会出现在这里。</small></section>`
+  else if(!notes.length&&!s.error)records=`<section class="alertEmpty"><b>暂无提醒</b><small>关注的店铺有变化，或约饭有新进展时，会在这里提醒你。</small></section>`
   else records=`<div class="alertNoteList">${notes.map(alertNotificationCard).join('')}</div>`
-  return `<div class="alertHero${unread?' unread':''}"><span class="alertHeroIcon">${icon(unread?BellRing:Bell)}</span><div><small>${html(s.channel)}</small><h2>${unread?'有 '+unread+' 条未读提醒':'暂无未读提醒'}</h2><p>${html(s.notice)}</p></div></div>
-    ${alertBoundary()}
-    <div class="alertToolbar">${btn('alertRefresh',icon(RotateCw)+'刷新','link')}${btn('alertReadAll',icon(Check)+'全部已读','link',unread?'':'disabled')}</div>
+  return `<div class="alertHero${unread?' unread':''}"><span class="alertHeroIcon">${icon(unread?BellRing:Bell)}</span><div><h2>${unread?unread+' 条未读提醒':'暂无未读提醒'}</h2><small>${html(s.channel)}</small></div>${btn('alertRefresh',icon(RotateCw)+'刷新','link')}</div>
     ${error}
-    <section class="alertSection"><div class="alertSectionHead"><div><h3>我关注的</h3><small>账号隔离 · 跨会话与跨设备恢复</small></div><span class="metaPill">${s.subscriptions.length} 项</span></div>
+    <section class="alertSection"><div class="alertSectionHead"><h3>提醒记录</h3>${btn('alertReadAll',icon(Check)+'全部已读','link',unread?'':'disabled')}</div>${records}</section>
+    <section class="alertSection"><div class="alertSectionHead"><div><h3>我关注的</h3><small>在其他设备登录后也能查看</small></div><span class="metaPill">${s.subscriptions.length} 项</span></div>
       ${s.subscriptions.length?'<div class="alertSubList">'+s.subscriptions.map(alertSubscriptionRow).join('')+'</div>':'<div class="alertEmpty compact"><b>还没有关注</b><small>在商家主页或菜品详情点“关注变化”。</small></div>'}
     </section>
     ${s.subscriptions.length?alertDemoPanel(s.subscriptions):''}
-    <section class="alertSection"><div class="alertSectionHead"><div><h3>提醒记录</h3><small>未读 / 已读 · 时间 · 店铺窗口、公开约饭或饭搭子 · 触发原因</small></div>${loading&&notes.length?'<small>刷新中…</small>':''}</div>${records}</section>`
+    ${alertBoundary()}<small class="noticeFine">${html(s.notice)}</small>`
 }
 function alertsSheet(keepScroll=false){
   const scrollY=keepScroll&&dialog.open&&rootSheet===alertsSheet?dialog.scrollTop:0
@@ -1698,14 +1705,14 @@ function alertsSheet(keepScroll=false){
   let body
   if(!origin){
     const s=alerts.snapshot()
-    body=`${alertBoundary()}<section class="alertGuestGate"><span class="alertGuestIcon">${icon(Bell)}</span><div><b>游客本机关注</b><p>仅保存在当前浏览器本机记录，不接收提醒，也不会同步到其他会话或设备。</p></div></section>
+    body=`<section class="alertGuestGate"><span class="alertGuestIcon">${icon(Bell)}</span><div><b>游客本机关注</b><p>仅保存在当前浏览器本机记录，不接收提醒，也不会同步到其他会话或设备。</p></div></section>
       <section class="alertSection"><div class="alertSectionHead"><div><h3>本机关注</h3><small>离线预览边界</small></div><span class="metaPill">${s.subscriptions.length} 项</span></div>
       ${s.subscriptions.length?'<div class="alertSubList">'+s.subscriptions.map(alertSubscriptionRow).join('')+'</div>':'<div class="alertEmpty compact"><b>还没有本机关注</b><small>在商家主页或菜品详情点“本机关注”。</small></div>'}</section>
-      <section class="alertEmpty"><b>不会生成提醒</b><small>离线页不连接账号服务：游客本机关注只记录状态，不接收提醒。</small></section>`
+      ${alertBoundary()}`
   }else if(!auth.signedIn){
-    body=`${alertBoundary()}<section class="alertGuestGate"><span class="alertGuestIcon">${icon(Bell)}</span><div><b>登录后查看提醒中心</b><p>游客不会保存账号关注，也不接收提醒。登录后订阅会跨会话和跨设备恢复，并在应用内前台刷新时显示。</p></div></section>${btn('login',icon(UserRound)+'登录或注册','primary')}`
+    body=`<section class="alertGuestGate"><span class="alertGuestIcon">${icon(Bell)}</span><div><b>登录后查看提醒中心</b><p>登录后可以查看账号提醒。应用内前台打开时同步最新消息。</p></div></section>${btn('login',icon(UserRound)+'登录或注册','primary')}${alertBoundary()}`
   }else body=alertAuthenticatedBody()
-  sheet(heading('提醒中心')+body,true)
+  sheet(heading('提醒中心')+'<div class="noticeCenter">'+body+'</div>',true)
   if(keepScroll)dialog.scrollTop=scrollY
 }
 function openAlerts(){
@@ -1715,15 +1722,7 @@ function openAlerts(){
   alertsSheet()
   if(pending)pending.then(()=>{syncAlertBadge();if(dialog.open&&rootSheet===alertsSheet)alertsSheet(true)})
 }
-function alertMineEntry(){
-  const s=alerts.snapshot()
-  let detail
-  if(!origin)detail=s.subscriptions.length?'本机已关注 '+s.subscriptions.length+' 项 · 仅本机记录，不接收提醒':'游客本机关注仅保存在本机，不接收提醒'
-  else if(!auth.signedIn)detail='登录后关注账号提醒 · 应用内前台可见'
-  else detail=(s.unreadCount?s.unreadCount+' 条未读':'暂无未读')+' · 仅应用内前台提醒，非系统推送'
-  const count=s.unreadCount?'<span class="alertCount">'+(s.unreadCount>99?'99+':s.unreadCount)+'</span>':''
-  return btn('alerts',icon(s.unreadCount?BellRing:Bell)+`<div class="grow"><b>提醒中心</b><small>${html(detail)}</small></div>${count}${icon(ChevronRight)}`,'row alertEntry')
-}
+
 async function toggleAlertSubscription(type,target,desired){
   const key=subscriptionKey(type,target)
   if(alerts.keyBusy(key))return
@@ -1771,34 +1770,98 @@ async function refreshAlerts(force=false){
   if(dialog.open&&rootSheet===alertsSheet)alertsSheet(true)
   else if(screen==='mine'&&!dialog.open)render()
 }
+function mineMealTime(at){
+  const date=new Date(at),today=new Date(),yesterday=new Date()
+  yesterday.setDate(today.getDate()-1)
+  const day=date.toDateString()===today.toDateString()?'今天':date.toDateString()===yesterday.toDateString()?'昨天':(date.getMonth()+1)+'月'+date.getDate()+'日'
+  const hour=date.getHours()
+  return day+' · '+(hour<5||hour>=21?'夜宵':hour<10?'早餐':hour<14?'午餐':hour<17?'下午茶':'晚餐')
+}
+
+function mineRecent(rows){
+  const tile=({id,at})=>{
+    const dish=meal(id)
+    return btn('dish:'+id,picture(dish,'',true)+'<b>'+html(dish.name)+'</b><small>'+mineMealTime(at)+'</small>','mineMeal')
+  }
+  const empty=`<div class="mineStart">
+    <svg aria-hidden="true" viewBox="0 0 96 76" fill="none">
+      <ellipse cx="46" cy="67" rx="35" ry="5" fill="#ec8731" opacity=".17"/>
+      <path d="M53 37 81 7m-20 30L90 13" stroke="#9c512c" stroke-width="4" stroke-linecap="round"/>
+      <path d="M13 40Q14 25 30 25Q42 9 57 24Q76 23 80 40" fill="#fffaf0" stroke="#ffcd89" stroke-width="2"/>
+      <circle cx="43" cy="34" r="11" fill="#ffb72e"/>
+      <path d="M55 39q2-16 11-8 12-3 10 9M16 38q0-13 9-7 9-6 9 8" fill="#79b36a"/>
+      <path d="M10 37h72Q78 57 59 62v5H33v-5Q15 57 10 37" fill="#ff793a"/>
+      <path d="M13 42h66M23 48q4 5 10 7" stroke="#ffdfa8" stroke-width="3" stroke-linecap="round"/>
+      <path d="M29 18q-4-3 0-8m12 3q-4-4 0-10" stroke="#ffad60" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div class="grow"><b>今天想吃点什么？</b><small>点「就吃这个」记录第一餐</small></div>
+    ${btn('tab:home','去选餐','minePick')}</div>`
+  return `<section class="mineRecord mineRecent" id="mine-history" aria-label="最近吃过">
+    <h2>最近吃过</h2>
+    ${rows.length?'<div class="minePhotos">'+rows.slice(0,3).map(tile).join('')+'</div>':empty}
+    ${rows.length>3?'<details id="mine-history-more"><summary>查看全部 '+rows.length+' 餐'+icon(ChevronDown)+'</summary><div class="minePhotos">'+rows.slice(3).map(tile).join('')+'</div></details>':''}
+  </section>`
+}
+
 function mine(){
-  const account=!origin?'<p>离线游客 · 可保存本机草稿和食评；可保存本机关注，但不接收提醒。</p>':auth.signedIn?`<p>已登录为 ${html(auth.user.username)}。投稿、食评、关注与提醒会关联此账号。</p>${btn('logout','退出登录','secondary')}`:`<p>游客可直接浏览。登录后可上传照片、同步食评、生成长期口味画像、加入饭搭子和接收应用内提醒。</p>${btn('login',icon(UserRound)+'登录或注册'+icon(ChevronRight),'primary')}`
-  const note=auth.signedIn&&origin?'<p>口味画像、最近吃过与关注提醒会同步到当前账号，偏好和收藏保存在本机。</p>':'<p>偏好、收藏及用餐记录保存在本机；游客本机关注不接收提醒。</p>'
-  return `<h1>我的餐桌</h1>${account}${alertMineEntry()}${manage.entries()}${tasteCard()}${annualMineEntry()}${note}<div class="mineContribActions">${btn('menuImport',icon(ScanText)+'<span>拍照录菜单</span>','secondary')}${btn('upload',icon(Camera)+'<span>上传照片</span>','primary')}</div>${!origin?'<small>未连接共建服务，可在当前会话保留草稿。</small>':''}<section class="panel"><h3>收藏的店铺</h3>
-    ${state.shops.map(id=>places.find(p=>p.id===id)).filter(Boolean).map(p=>btn('shop:'+p.id,icon(Heart)+'<div class="grow"><b>'+html(label(p))+'</b><small>'+html(p.location)+'</small></div>'+icon(ChevronRight),'row')).join('')||'<p>在商家主页点「收藏店铺」，下次从这里进店。</p>'}</section>
-    <section class="panel"><h3>我的收藏</h3>
-    ${state.favs.map(id=>row(meal(id))).join('')||'<p>点推荐卡片上的爱心，收藏想吃的菜。</p>'}</section>
-    <section class="panel"><h3>最近吃过</h3>
-    ${state.history.map(r=>row(meal(r.id),new Date(r.at).toLocaleString())).join('')||'<p>选中“就吃这个”后，记录会出现在这里。</p>'}</section>
-    <section class="panel"><h3>我的食评</h3>${state.reviews.map(r=>row(meal(r.id),html(r.text))).join('')||'<p>在菜品详情页记录口味和评分。</p>'}</section>
-    ${btn('licenses','关于与开源许可'+icon(ChevronRight),'location')}`
+  const name=auth.signedIn?auth.user.username:'登录或注册'
+  const desc=!origin?'离线浏览 · 收藏和记录保存在本机':!auth.signedIn?'登录后同步用餐记录和口味画像':auth.user.moderator?'校园审核员':
+    tasteProfile?.enabled?[tasteProfile.taste==='不限'?'口味均衡':tasteProfile.taste,tasteProfile.budget+' 元内','步行 '+tasteProfile.mins+' 分钟'].join(' · '):'校园美食探索者'
+  const shopRows=state.shops.map(id=>places.find(p=>p.id===id)).filter(Boolean)
+  const favRows=state.favs.map(id=>meal(id))
+  const summary=(key,count,title)=>btn('mineSection:'+key,`<b>${count}</b><span>${title}</span>`,'mineStat','aria-label="查看'+title+'，共'+count+'项"')
+  const records=(id,title,glyph,items,empty)=>{
+    const row=item=>{
+      const shop=id==='shops',dish=shop?null:meal(item.id)
+      const sub=item.text||item.note||item.location
+      return btn((shop?'shop:':'dish:')+item.id,'<span class="grow"><b>'+html(shop?label(item):dish.name)+'</b>'+(sub?'<small>'+html(sub)+'</small>':'')+'</span>'+icon(ChevronRight),'row')
+    }
+    return `<details class="mineRecord" id="mine-${id}" aria-label="${title}">
+      <summary>${icon(glyph)}<span class="grow">${title}</span><small>${items.length}</small>${icon(ChevronDown)}</summary>
+      ${items.length?items.slice(0,3).map(row).join(''):'<p>'+empty+'</p>'}
+      ${items.length>3?'<details id="mine-'+id+'-more"><summary>查看其余 '+(items.length-3)+' 条</summary>'+items.slice(3).map(row).join('')+'</details>':''}
+    </details>`
+  }
+  const identity='<span class="mineAvatar" aria-hidden="true">'+(auth.signedIn?html([...name][0]):icon(UserRound))+'</span><span class="grow"><strong>'+html(name)+'</strong><small>'+html(desc)+'</small></span>'+icon(ChevronRight)
+  const admin=auth.signedIn&&auth.user.moderator?`<section class="mineReviewDesk" aria-labelledby="mine-review-heading">
+    <div class="mineReviewHead"><span class="mineReviewShield">${icon(ShieldCheck)}</span><div class="grow"><h2 id="mine-review-heading">审核工作台</h2><small>校园内容治理</small></div><span class="mineReviewLabel">审核专用</span></div>
+    <div class="mineReviewActions">
+      ${btn('moderation',icon(ClipboardCheck)+'<b>内容审核</b><small>店铺 · 菜单 · 照片</small><span>去审核 '+icon(ChevronRight)+'</span>','mineReviewAction')}
+      ${btn('roomReports',icon(Flag)+'<b>约饭举报</b><small>公开约饭内容</small><span>去处理 '+icon(ChevronRight)+'</span>','mineReviewAction')}
+    </div></section>`:''
+  return `${btn(auth.signedIn?'mineSection:account':'login',identity,'mineIdentity')}
+    <section class="mineStats" aria-label="我的收藏和记录">
+      ${summary('shops',shopRows.length,'收藏店铺')}${summary('favs',favRows.length,'收藏菜品')}
+      ${summary('history',state.history.length,'最近吃过')}${summary('reviews',state.reviews.length,'我的食评')}
+    </section>
+    <section class="mineServices" aria-label="常用服务"><h2>常用服务</h2><div class="mineServiceGrid mineContribActions">${btn('mineSection:taste','<span class="mineServiceIcon taste">'+icon(Utensils)+'</span><b>口味画像</b>','mineService')}${btn('annualReport','<span class="mineServiceIcon annual">'+icon(ChartColumn)+'</span><b>年度报告</b>','mineService')}${btn('menuImport','<span class="mineServiceIcon menu">'+icon(ScanText)+'</span><b>拍照录菜单</b>','mineService')}${btn('upload','<span class="mineServiceIcon photo">'+icon(Camera)+'</span><b>上传照片</b>','mineService')}</div></section>
+    ${mineRecent(state.history)}
+    ${admin}
+    <section class="mineManage" aria-label="服务与许可">
+      ${auth.signedIn?btn('merchant',icon(Store)+'<span class="grow">商家中心</span><small>认领与管理</small>'+icon(ChevronRight),'row'):''}
+      ${btn('licenses',icon(Info)+'<span class="grow">关于与开源许可</span>'+icon(ChevronRight),'row')}
+    </section>
+    <section class="mineRecords" aria-label="收藏与食评">
+      ${records('shops','收藏店铺',Store,shopRows,'在店铺主页点收藏，就能在这里找到它。')}
+      ${records('favs','收藏菜品',Heart,favRows,'在推荐卡片上点爱心，收藏喜欢的菜。')}
+      ${records('reviews','我的食评',MessageCircle,state.reviews,'在菜品详情页写下第一条食评。')}
+    </section>
+    <div id="mine-taste">${tasteCard()}</div>
+    <div id="mine-account">${auth.signedIn?'<p>当前账号 · '+html(name)+'</p>'+btn('logout','退出登录','mineLogout'):''}
+      <p>${auth.signedIn&&origin?'口味画像、最近吃过与提醒关联当前账号。偏好和收藏保存在本机。':'偏好、收藏及用餐记录保存在本机。游客关注仅本机保存，不接收提醒。'}</p>
+    </div>`
 }
 
 const fmtPrice=n=>Number(n).toFixed(2).replace(/\.?0+$/,'')
 function leaderRow(item,idx){
   const m=meal(item.dish)
   const rank=Number(item.rank||idx+1)
-  const place=[item.place,item.location].filter(Boolean).map(html).join(' · ')
-  const rating=Number(item.reviews||0)?'★ '+Number(item.avgRating||0).toFixed(1):'暂无评分'
+  const metric=item.reviews?Number(item.reviews)+' 人评价':Number(item.favorites||0)+' 人收藏'
   return btn('dish:'+item.dish,
-    `<span class="rankNo${idx<3?' top':''}" aria-label="第 ${rank} 名">${rank}</span>
-     ${picture(m,'leaderThumb',true)}
-     <span class="leaderCopy">
-       <span class="leaderTitle"><b>${html(item.name)}</b><strong class="leaderScore">${Number(item.score||0).toFixed(1)}<span>分</span></strong></span>
-       <small>${place} · ¥${fmtPrice(item.price)}${item.taste?' · '+html(item.taste):''}</small>
-       <small class="leaderMetrics">${rating} · 收藏 ${Number(item.favorites||0)} · 现场 ${Number(item.signals||0)}</small>
-       <small class="leaderSamples">${Number(item.samples||0)} 条样本 · ${Number(item.contributors||0)} 人参与</small>
-     </span>${icon(ChevronRight)}`,'leaderItem')
+    '<span class="leaderRank'+(idx<3?' top':'')+'" aria-label="第 '+rank+' 名">#'+rank+'</span>'+picture(m,'leaderThumb',true)+
+    '<span class="leaderCopy"><b>'+html(item.name)+'</b><strong>¥'+fmtPrice(item.price)+'</strong><small>'+
+    metric+
+    '</small></span>','leaderItem')
 }
 function leaderPendingRow(item,threshold){
   const samples=Number(item.samples||0),contributors=Number(item.contributors||0)
@@ -1809,21 +1872,19 @@ function leaderPendingRow(item,threshold){
 }
 function leaderboardCard(){
   const periods=[['week','近 7 天'],['month','近 30 天']]
-  const pill=leaderData?.period===leaderPeriod?leaderData.label:(leaderPeriod==='month'?'近 30 天':'近 7 天')
-  const head=`<div class="line leaderHead"><div><h2>校园排行榜</h2><small>收藏 · 评分 · 现场反馈</small></div><span class="metaPill">${html(pill)}</span></div>
-    <div class="segments leaderPeriods" role="group" aria-label="榜单周期">${periods.map(([key,text])=>btn('leaderPeriod:'+key,text,key===leaderPeriod?'selected':'','aria-pressed="'+(key===leaderPeriod)+'"')).join('')}</div>`
+  const head='<div class="line leaderHead"><h2>校园排行榜</h2><div class="segments leaderPeriods" role="group" aria-label="榜单周期">'+periods.map(([key,text])=>btn('leaderPeriod:'+key,text,key===leaderPeriod?'selected':'','aria-pressed="'+(key===leaderPeriod)+'"')).join('')+'</div></div>'
   if(!origin)return `<section class="leaderBoard leaderOffline" aria-label="校园排行榜">${head}<p>连接校园演示服务后可查看实时榜单。离线时仍可浏览下方菜品。</p></section>`
   if(leaderStatus==='error'&&(!leaderData||leaderData.period!==leaderPeriod))
     return `<section class="leaderBoard" aria-label="校园排行榜">${head}<div class="leaderError" role="alert"><b>${html(leaderError||'榜单暂时不可用')}</b><small>网络恢复后可重新读取，不影响浏览和选餐。</small></div>${btn('leaderRetry','重新读取榜单','primary wide')}</section>`
   if(!leaderData||leaderData.period!==leaderPeriod)
     return `<section class="leaderBoard" aria-label="校园排行榜" aria-busy="true">${head}<div class="leaderSkeleton" role="status"><b>正在整理近期校园样本…</b><small>汇总收藏、评分和现场反馈</small></div></section>`
   const data=leaderData,items=Array.isArray(data.items)?data.items:[],threshold=data.threshold||{samples:4,contributors:2},summary=data.summary||{}
-  const stats=`<div class="leaderStats" aria-label="样本概览"><span><b>${Number(summary.totalSamples||0)}</b><small>条样本</small></span><span><b>${Number(summary.totalContributors||0)}</b><small>人参与</small></span><span><b>${Number(summary.qualifiedDishes??items.length)}</b><small>道菜达标</small></span></div>`
+  const stats='<div class="leaderStats" aria-label="样本概览"><span><b>'+Number(summary.totalSamples||0)+'</b><small>条样本</small></span><span><b>'+Number(summary.totalContributors||0)+'</b><small>人参与</small></span><span><b>'+Number(summary.qualifiedDishes??items.length)+'</b><small>道菜达标</small></span></div>'
   const rule=`<p class="leaderRule">${html(data.method||'综合分 = 食评评分合计 + 收藏 × 2 + 现场反馈 × 0.5')}。每道菜至少 ${Number(threshold.samples||4)} 条样本且 ${Number(threshold.contributors||2)} 人参与才会上榜。</p>`
   const list=items.length?`<div class="leaderList">${items.map(leaderRow).join('')}</div>`:`<div class="leaderEmpty" role="status"><span class="leaderEmptyIcon">${icon(Sparkles)}</span><b>本期样本还不够</b><small>${html(data.notice||'继续写食评、收藏菜品或反馈现场情况后再来看看。')}</small><div class="actions">${btn('tab:home','去选一道菜','primary')}${btn('tab:map','逛逛窗口','secondary')}</div></div>`
   const pending=(data.pending||[]).length?`<div class="leaderPending"><div class="line"><b>还在积累样本</b><small>暂未达到上榜门槛</small></div>${data.pending.map(item=>leaderPendingRow(item,threshold)).join('')}</div>`:''
   const stale=leaderStatus==='error'?`<small class="leaderErrorText" role="alert">刷新失败，显示上次结果。${btn('leaderRetry','重试','link')}</small>`:''
-  return `<section class="leaderBoard" aria-label="校园排行榜">${head}${stats}${rule}${list}${pending}${stale}</section>`
+  return '<section class="leaderBoard" aria-label="校园排行榜">'+head+list+'<details class="leaderMore"><summary>榜单统计说明</summary>'+stats+rule+pending+'</details>'+stale+'</section>'
 }
 async function loadLeaderboard(){
   if(!origin){leaderStatus='offline';return}
@@ -1842,13 +1903,65 @@ async function loadLeaderboard(){
     if(seq===leaderSeq&&!dialog.open&&screen==='feed')render()
   }
 }
+let feedRooms=[],feedRoomsSeq=0,feedRoomError=false
+async function loadFeedRooms(){
+  if(!origin)return
+  const seq=++feedRoomsSeq
+  try{
+    const data=await request(origin+'/api/room-feed')
+    if(seq!==feedRoomsSeq)return
+    feedRooms=data.filter(item=>validRoomListingId(item.id)&&item.slotsLeft>0)
+    feedRoomError=false
+  }catch{
+    if(seq!==feedRoomsSeq)return
+    feedRooms=[];feedRoomError=true
+  }
+  if(screen==='feed'&&!dialog.open)render()
+}
+function feedInvitations(){
+  return feedRooms.filter(item=>item.meetAt>Date.now()).map(item=>{
+    const mine=room?.listing?.id===item.id&&room.host===auth.user?.id||myMeals?.hosted?.some(row=>row.id===item.id)
+    const application=myMeals?.applications?.find(row=>row.listing?.id===item.id)
+    const submitted=application&&application.status!=='withdrawn'
+    const action=mine?btn('myMeals','管理饭局','secondary'):submitted?btn('myMeals',html(application.statusText||'查看申请'),'secondary'):
+      btn('sqApply:'+item.id,auth.signedIn?'申请加入':'登录后申请','primary')
+    return {created:item.sharedAt,content:`<article class="socialCard feedRoom" data-listing-id="${item.id}">
+      <div class="socialAuthor"><span class="socialAvatar">${html(Array.from(item.hostName)[0])}</span>
+      <span><b>${html(item.hostName)}</b><small>${timeAgo(item.sharedAt)}</small></span><span class="roomBadge">${icon(UsersRound)}找饭搭子</span></div>
+      <div class="feedRoomBody"><div><strong>${html(roomTimeText(item.meetAt))} · ${html(item.area)}</strong>
+      <small>余 ${item.slotsLeft} 位 · ${html(roomBudgetText(item.budgetMin,item.budgetMax))}</small></div>${action}</div>
+      <div class="feedRoomTags">${item.tags.map(t=>'<span>'+html(t)+'</span>').join('')}
+      ${mine?'':btn('sqReport:'+item.id,icon(Flag)+'举报','link')}</div></article>`}
+  })
+}
+function refreshFeed(){
+  if(screen!=='feed')return
+  loadLeaderboard();loadFeedRooms()
+  refreshPhotos().then(()=>{if(!dialog.open&&screen==='feed')render()})
+}
+
 function feed(){
   const picks=meals.slice(0,8)
-  return `<h1>校园食记</h1><p>看看校园热榜，或分享你拍到的美食。</p>${leaderboardCard()}<section class="feedIntro"><b>一起补全校园美食</b><small>上传窗口、菜单或美食照片，给下一位同学一点参考。</small><div class="feedIntroActions">${btn('menuImport',icon(ScanText)+'<span>拍照录菜单</span>','secondary')}${btn('upload',icon(Camera)+'<span>分享一张照片</span>','primary')}</div></section><h3 class="below">最近值得一试</h3>${picks.map(m=>`<article class="feedCard">${btn('dish:'+m.id,picture(m,'feedImage',true),'feedPhoto')}<div class="feedText"><div class="line"><b>${m.name}</b><strong>¥${m.price}</strong></div><small>${m.place.name} · ${m.taste} · 校园推荐</small>${btn('dish:'+m.id,'查看菜品 '+icon(ChevronRight),'link')}</div></article>`).join('')}`
+  const status=feedRoomError?btn('retryFeedRooms','约饭邀请加载失败，点击重试','link'):''
+  const heading='<section class="feedStreamHead"><h2>最新分享</h2>'+btn('upload',icon(PencilLine)+'写评价','primary')+'</section>'
+  const tools='<div class="feedAux">'+btn('tab:group',icon(UsersRound)+'找饭搭子','link')+btn('menuImport',icon(ScanText)+'拍照录菜单','link')+'</div>'
+  return leaderboardCard()+heading+status+photos.feedCards(feedInvitations())+tools+'<h2 class="below">最近值得一试</h2>'+picks.map(m=>'<article class="feedCard">'+btn('dish:'+m.id,picture(m,'feedImage',true),'feedPhoto')+'<div class="feedText"><div class="line"><b>'+html(m.name)+'</b><strong>¥'+m.price+'</strong></div><small>'+html(m.place.name)+' · '+html(m.taste)+' · 校园推荐</small>'+btn('dish:'+m.id,'查看菜品 '+icon(ChevronRight),'link')+'</div></article>').join('')
 }
 function welcome(){return `<section class="welcome"><div class="welcomeBrand">${icon(Utensils)}<span>校园美食指南</span></div><div class="welcomeCopy"><small>四川大学锦江学院</small><h1>今天，<br>想吃点什么？</h1><p>逛逛校园窗口，发现附近好味道，和同学一起决定吃什么。</p>${pendingRoom?invitePreviewNote(pendingRoom):''}</div><div class="welcomeActions">${btn('welcomeLogin','登录','primary')}${btn('welcomeRegister','创建账号','secondary wide')}${btn('guest','先逛逛','link wide')}</div><small class="welcomeNote">游客可浏览校园美食，登录后可投稿和同步食评。</small></section>`}
 function render(reset=false){
-  if(wheelFrame){cancelAnimationFrame(wheelFrame);wheelFrame=0}
+  if(activePhrase&&!phraseMatches(activePhrase)){hidePhrase();showNextPhrase()}
+  const managing=main.querySelector('#buddyManage')?.open
+  const leaderScroll=!reset&&screen==='feed'&&main.querySelector('.leaderList')?.scrollLeft
+  const showStats=!reset&&screen==='feed'&&main.querySelector('.leaderMore')?.open
+  const expandedRecords=!reset&&screen==='mine'
+    ?Array.from(main.querySelectorAll('.minePage details[open]'),node=>node.id)
+    :[]
+  main.classList.toggle('soloPage',entered&&!restoring&&!restoreError&&((screen==='home'&&solo)||screen==='group'))
+  main.classList.toggle('feedPage',entered&&screen==='feed')
+  main.classList.toggle('minePage',entered&&!restoring&&!restoreError&&screen==='mine')
+  main.classList.toggle('buddyPage',entered&&screen==='group')
+  main.classList.toggle('buddyInside',screen==='group'&&!!room&&roomMode==='online'&&auth.signedIn)
+
   cleanup?.();cleanup=null
   if(restoring||restoreError){
     nav.hidden=true
@@ -1857,17 +1970,28 @@ function render(reset=false){
   }
   if(!entered){main.innerHTML=welcome();nav.hidden=true;return}
   nav.hidden=false
-  main.innerHTML=`<header>${btn('tab:map',icon(MapPin)+school+icon(ChevronRight),'school')}<div class="headerActions">${alertBell()}${btn('upload',icon(Camera),'round','aria-label="上传照片"')}</div></header>`+
-    ({home,map:directory.page,group:decision,feed,mine})[screen]()
+  main.innerHTML=`<header>${btn('tab:map',icon(MapPin)+school+icon(main.classList.contains('soloPage')||screen==='feed'||screen==='mine'?ChevronDown:ChevronRight),'school')}<div class="headerActions">${alertBell()+btn('upload',icon(Camera),'round','aria-label="上传照片"')}</div></header>`+
+    ({home,map:directory.page,group:home,feed,mine})[screen]()
+  if(main.classList.contains('soloPage'))bindDeck()
+  if(leaderScroll&&el('.leaderList'))el('.leaderList').scrollLeft=leaderScroll
+  if(showStats&&el('.leaderMore'))el('.leaderMore').open=true
+  for(const id of expandedRecords){
+    const details=document.getElementById(id)
+    if(details)details.open=true
+  }
+  if(managing&&!reset&&el('#buddyManage'))el('#buddyManage').open=true
+  if(screen==='group'&&room&&!room.closed&&roomMode==='online')loadRoomRecommendations()
   main.insertAdjacentHTML('beforeend','<footer>校园演示版 · 菜价及营业信息为样例</footer>')
-  nav.innerHTML=tabs.map(([k,title,i])=>btn('tab:'+k,icon(i)+title,k===screen?'current':'',k===screen?'aria-current="page"':'')).join('')
+  const roomCodeInput=el('#roomCodeInput')
+  if(roomCodeInput)roomCodeInput.addEventListener('input',onRoomCodeInput)
+  nav.innerHTML=tabs.map(([k,title,i])=>{const active=k===screen||(k==='home'&&screen==='group');return btn('tab:'+k,icon(i)+title,active?'current':'',active?'aria-current="page"':'')}).join('')
   if(screen==='map')cleanup=directory.mount()
   if(reset)window.scrollTo(0,0)
 }
-let personIndex=null,rootSheet=null,parentSheet=null
+let rootSheet=null,parentSheet=null
 const alerts=createAlerts({origin,auth,request,resolvePlace:(type,id)=>{if(type==='place')return id;if(type==='room')return 'room:'+id;return meals.find(m=>m.id===id)?.place?.id||''}})
 if(!origin)alerts.refresh()
-const photos=community({el,btn,icon,html,heading,sheet,dialog,say,back:dismiss})
+const photos=community({el,btn,icon,html,heading,sheet,dialog,say,back:dismiss,refreshFeed:render,login})
 const menuImports=menuImport({el,btn,icon,html,heading,sheet,dialog,say,back:dismiss})
 const directory=discover({showArea:id=>{directory.reset(id);changeTab('map');el('.currentFood')?.scrollIntoView({block:'center'})},shopButton,alertButton:p=>alertButton('place',p.id),el,btn,icon,html,heading,sheet,dialog,say,back:dismiss,photos,thumb,row,badge,report:()=>state.report,
   root:fn=>{rootSheet=fn;parentSheet=null},parent:()=>{parentSheet=rootSheet},nest:fn=>{parentSheet=fn}})
@@ -1895,7 +2019,7 @@ function login(resume,initialRegister=false){
         await signIn(origin,register?'register':'login',input.value.trim(),form.elements.password.value)
         entered=true;try{localStorage.setItem('meal.entered.v1','yes')}catch{}
         resetAnnualReport();state.reviews=[];resetTaste();tasteStatus='loading'
-        await Promise.all([syncReviews(),syncHistory()])
+        await Promise.all([syncReviews(),syncHistory(),refreshPhotos()])
         if(origin)await alerts.refresh()
         if(origin){loadRoomSquare(true);loadMyMeals(true)}
         dialog.close();parentSheet=null;profileDirty=false;render()
@@ -1923,10 +2047,22 @@ function dismiss(){
   roomEditing=false;roomPlanMode='';roomDialogError='';roomContactError='';roomReminderKey='';roomContactError='';tasteEditing=false;tasteDraft=null;sqApplyListing=null;sqApplyError='';sqReportListing=null;sqReportReason='';sqReportError='';roomKickTarget=null;roomKickError='';roomListingError='';rootSheet=null;dialog.close()
   if(origin&&screen==='group'&&['square','online'].includes(roomMode))render()
   if(profileDirty){profileDirty=false;render()}
+  if(screen==='feed'&&!leaderDirty)render()
   if(leaderDirty&&origin&&screen==='feed'){leaderDirty=false;loadLeaderboard()}
 }
 dialog.oncancel=e=>{e.preventDefault();dismiss()}
-function changeTab(key){rootSheet=parentSheet=null;dialog.close();profileDirty=false;screen=key;render(true)}
+dialog.addEventListener('close',()=>{
+  if(dialog.open)return
+  document.body.append(messages)
+  pollRoom()
+})
+function changeTab(key){
+  rootSheet=parentSheet=null;dialog.close();profileDirty=false
+  if(key==='group'){screen='group';solo=false;roomMode='online'}
+  else{screen=key;if(key==='home')solo=true}
+  render(true)
+  if(key==='group')pollRoom()
+}
 window.mealBack=()=>{
   if(dialog.open){dismiss();return true}
   if(screen!=='home'){changeTab('home');return true}
@@ -1937,19 +2073,18 @@ document.addEventListener('click',e=>{
   if(!button)return
   const [act,id,...tail]=button.dataset.act.split(':');const extra=tail.join(':')
   if(origin&&!auth.signedIn&&['upload','menuImport','review','addVenue','correct','signal','report','alertToggle','alertUnsub','alertRead','alertReadAll','alertDemo','myMeals','sqApply','sqReport'].includes(act))return login(()=>dispatch(act,id,extra))
-  if(origin&&!auth.signedIn&&['roomCreate','roomJoin'].includes(act)){
+  if(origin&&!auth.signedIn&&['roomCreate','roomJoin','buddyJoin'].includes(act)){
     if(act==='roomJoin'&&!validRoomCode(cleanRoomCode(roomJoinCode)))return dispatch('roomJoin')
     return login(()=>dispatch(act,id,extra))
   }
   dispatch(act,id,extra)
 })
-document.addEventListener('input',e=>{
-  if(e.target.id!=='roomCodeInput')return
-  const code=cleanRoomCode(e.target.value)
+function onRoomCodeInput(e){
+  const code=cleanRoomCode(e.currentTarget.value)
   roomJoinCode=code
-  if(e.target.value!==code)e.target.value=code
+  if(e.currentTarget.value!==code)e.currentTarget.value=code
   if(roomError){roomError='';el('.roomError')?.remove()}
-})
+}
 document.addEventListener('change',e=>{
   const key={sqAreaFilter:'area',sqTagFilter:'tag',sqPeriodFilter:'period'}[e.target.id]
   if(!key)return
@@ -1961,9 +2096,46 @@ document.addEventListener('keydown',e=>{
 })
 function dispatch(act,id,extra){
   switch(act){
-    case 'mode':solo=id==='0';render(true);break
+    case 'mode':
+      solo=id==='0';screen=solo?'home':'group';recommendationIndex=0;render(true)
+      if(!solo)pollRoom()
+      if(!solo&&origin){loadRoomSquare();if(auth.signedIn){loadMyMeals();if(!room){if(pendingRoom)joinRoom(pendingRoom);else{const code=savedRoom(auth.user.id);if(code)reconnectRoom(code)}}}}
+      break
+    case 'chooseMood':chooseDaily(true);break
+    case 'chooseTaste':chooseDaily(false);break
+    case 'periodShortcut':draftPeriod=!draftPeriod;filters();break
+    case 'dailyMood':case 'dailyTaste':
+      dialog.close();saveDailyPref(act==='dailyMood'?'mood':'taste',id);recommendationIndex=0;render();break
+    case 'dailyPeriod':saveDailyPref('period',!activeDailyPrefs().period);recommendationIndex=0;render();break
+    case 'recommendNext':case 'recommendPrev':{
+      const count=homeRecommendations().length
+      if(count<2)break
+      const forward=act==='recommendNext'
+      recommendationIndex=forward?nextRecommendationIndex(recommendationIndex,count):(recommendationIndex+count-1)%count
+      render()
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        main.querySelector('.homePickCard.active')?.animate([
+          {transform:'translateX('+(forward?14:-14)+'px)',opacity:.74},
+          {transform:'translateX(0)',opacity:1}
+        ],{duration:180,easing:'ease-out'})
+      }
+      break
+    }
+    case 'recommendPick':{const i=homeRecommendations().findIndex(m=>m.id===id);if(i>=0){recommendationIndex=i;window.scrollTo({top:0,behavior:'smooth'});render()}break}
+    case 'buddyPhrases':sheet(heading('发短语')+'<div class="options">'+ROOM_PHRASES.map(phrase=>btn('roomSay:'+phrase,html(phrase),'chip')).join('')+'</div>');break
+    case 'buddyInvite':buddyInvite();break
+    case 'buddyManage':{
+      const panel=el('#buddyManage');panel.open=true;panel.scrollIntoView({block:'start'});break
+    }
+    case 'buddyJoin':roomMode='online';buddyJoin();break
+    case 'buddyRetry':roomRecoCache.signature='';render();break
+    case 'buddyStep':{
+      const count=roomRecoCache.items.length
+      if(count>1){buddyIndex=(buddyIndex+Number(id)+count)%count;render()}
+      break
+    }
     case 'roomMode':{
-      roomMode=id==='square'?'square':id==='online'?'online':'local';roomError='';render()
+      roomMode=id==='square'?'square':'online';roomError='';render()
       if(roomMode==='square'){if(origin)loadRoomSquare();break}
       if(roomMode==='online'&&origin&&auth.signedIn){
         if(room){pollRoom();break}
@@ -1978,6 +2150,7 @@ function dispatch(act,id,extra){
     }
     case 'roomCreate':createRoom();break
     case 'roomPlanEdit':openRoomPlan('edit');break
+    case 'roomFeedOpen':openRoomListingSheet(true);break
     case 'roomListingOpen':openRoomListingSheet();break
     case 'roomListingTag':{const tag=extra?id+':'+extra:id;if(!roomListingTags.includes(tag)&&roomListingTags.length<ROOM_TAG_LIMIT)roomListingTags.push(tag);else if(roomListingTags.includes(tag))roomListingTags=roomListingTags.filter(item=>item!==tag);else roomListingError='最多选择 '+ROOM_TAG_LIMIT+' 个标签';roomListingSheet(true);break}
     case 'roomListingSubmit':submitRoomListing();break
@@ -1987,24 +2160,19 @@ function dispatch(act,id,extra){
     case 'roomAppReject':manageRoomApplication(id,'reject');break
     case 'roomKick':openRoomKick(Number(id));break
     case 'roomKickConfirm':confirmRoomKick();break
-    case 'roomCandidate':if(id&&!roomBusy){roomCandidate=id;render()}break
-    case 'roomVote':if(id&&extra)voteRoom(id,extra);break
-    case 'roomSwap':if(id&&extra)swapRoomDish(id,extra);break
-    case 'roomDecide':if(id)decideRoom(id);break
-    case 'roomAte':markRoomAte();break
     case 'contactEdit':openContactEditor();break
     case 'contactType':captureContactInput();roomContactType=id==='qq'?'qq':'wechat';roomContactError='';contactSheet(true);break
     case 'contactShared':captureContactInput();roomContactShared=!roomContactShared;roomContactError='';contactSheet(true);break
     case 'contactSave':submitContact();break
     case 'contactToggle':toggleRoomContact();break
     case 'contactClear':clearRoomContact();break
-    case 'roomSay':sayRoom(extra?id+':'+extra:id);break
+    case 'roomSay':dialog.close();sayRoom(extra?id+':'+extra:id);break
     case 'roomPlanSubmit':submitRoomPlan();break
     case 'roomTime':{const mins=Number(id);if(ROOM_QUICK_MINUTES.includes(mins)){roomDraftMeetAt=Date.now()+mins*60000;roomDialogError='';roomPlanSheet(true)}break}
     case 'roomPoint':if(validRoomMeetPoint(id)){roomDraftMeetPoint=id;roomDialogError='';roomPlanSheet(true)}break
-    case 'roomJoin':joinRoom();break
-    case 'roomEdit':if(!room||roomBusy)break;personIndex=null;tasteEditing=false;roomEditing=true;draft={...state.prefs,avoid:[...state.prefs.avoid]};filters();break
-    case 'tasteEdit':if(!tasteProfile||tasteBusy)break;roomEditing=false;personIndex=null;tasteEditing=true;tasteDraft={...tasteProfile,avoid:[...(tasteProfile.avoid||[])]};tasteFilters();break
+    case 'roomJoin':dialog.close();roomMode='online';joinRoom();break
+    case 'roomEdit':if(!room||roomBusy)break;tasteEditing=false;roomEditing=true;draft=structuredClone(room.members.find(m=>m.id===auth.user.id)?.prefs||state.prefs);filters();break
+    case 'tasteEdit':if(!tasteProfile||tasteBusy)break;roomEditing=false;tasteEditing=true;tasteDraft={...tasteProfile,avoid:[...(tasteProfile.avoid||[])]};tasteFilters();break
     case 'tasteBudget':if(!tasteDraft)break;tasteDraft.budget=Number(id);tasteFilters();break
     case 'tasteMins':if(!tasteDraft)break;tasteDraft.mins=Number(id);tasteFilters();break
     case 'tasteTaste':if(!tasteDraft)break;tasteDraft.taste=id;tasteFilters();break
@@ -2014,7 +2182,7 @@ function dispatch(act,id,extra){
     case 'tasteDerive':deriveTaste();break
     case 'tasteRetry':if(origin&&auth.signedIn){tasteStatus='loading';tasteError='';render();syncHistory()}break
     case 'roomLeave':leaveRoom();break
-    case 'roomClear':room=null;roomCandidate='';roomError='';rememberRoom('');render();break
+    case 'roomClear':room=null;roomError='';rememberRoom('');render();break
     case 'sqRetry':case 'sqRefresh':loadRoomSquare(true);break
     case 'sqLoadMore':loadMoreRoomSquare();break
     case 'sqFilterClear':squareFilter={area:'',tag:'',period:''};resetSquareAndLoad();break
@@ -2034,20 +2202,28 @@ function dispatch(act,id,extra){
     case 'roomCopy':{
       let value='',label='房间码'
       if(id==='invite'){value=roomInviteText(room,origin||location.origin);label='邀请文案'}
-      else if(id==='result'){value=roomDecisionText(room);label='拍板结果'}
       else if(id==='link'){value=roomInviteLink(origin||location.origin,room?.code||'');label='邀请链接'}
       else value=room?.code||''
       if(value)copyValue(value,label)
       break
     }
-    case 'spin':spin();break
+    
     case 'leaderPeriod':{
       const next=id==='month'?'month':'week'
       if(leaderPeriod!==next){leaderPeriod=next;leaderData=null;leaderStatus='loading';leaderError='';render()}
       loadLeaderboard();break
     }
+    case 'retryFeedRooms':loadFeedRooms();break
     case 'leaderRetry':leaderError='';leaderStatus=leaderData?.period===leaderPeriod?'ready':'loading';render();loadLeaderboard();break
     case 'alerts':openAlerts();break
+    case 'mineSection':{
+      const target=el('#mine-'+id)
+      if(target?.matches('details'))target.open=true
+      target?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})
+      target?.setAttribute('tabindex','-1')
+      target?.focus({preventScroll:true})
+      break
+    }
     case 'annualReport':openAnnualReport();break
     case 'annualRefresh':case 'annualRetry':loadAnnualReport();break
     case 'annualGoHome':rootSheet=parentSheet=null;dialog.close();changeTab('home');break
@@ -2077,7 +2253,7 @@ function dispatch(act,id,extra){
     case 'guest':entered=true;try{localStorage.setItem('meal.entered.v1','yes')}catch{};render();break
     case 'welcomeLogin':login(resumeAfterLogin);break
     case 'welcomeRegister':login(resumeAfterLogin,true);break
-    case 'tab':directory.reset();changeTab(id);if(id==='group'&&origin){loadRoomSquare();if(auth.signedIn){loadMyMeals();if(!room){if(pendingRoom)joinRoom(pendingRoom);else{const code=savedRoom(auth.user.id);if(code)reconnectRoom(code)}}}}if(id==='mine'&&origin&&auth.signedIn){loadTaste();refreshAlerts()}if(id==='feed')loadLeaderboard();break
+    case 'tab':directory.reset();changeTab(id);if(id==='group'&&origin){loadRoomSquare();if(auth.signedIn){loadMyMeals();if(!room){if(pendingRoom)joinRoom(pendingRoom);else{const code=savedRoom(auth.user.id);if(code)reconnectRoom(code)}}}}if(id==='mine'&&origin&&auth.signedIn){loadTaste();refreshAlerts()}if(id==='feed')refreshFeed();break
     case 'merchant':case 'moderation':case 'roomReports':rootSheet=parentSheet=null;manage.start(act);break
     case 'login':login(resumeAfterLogin);break
     case 'logout':signOut(origin).then(()=>say('已退出登录')).catch(()=>say('本机已退出，服务端会话未确认撤销'));break
@@ -2087,7 +2263,7 @@ function dispatch(act,id,extra){
     case 'menuImport':case 'menuChoose':case 'menuCamera':case 'menuSource':case 'menuAdd':case 'menuRemove':case 'menuCancel':case 'menuSubmit':
       if(act==='menuImport')parentSheet=rootSheet
       menuImports.handle(act,id,extra);break
-    case 'upload':case 'photo':case 'reloadPhotos':case 'source':case 'kind':case 'choosePhoto':case 'submitPhoto':case 'discardPhoto':
+    case 'upload':case 'photo':case 'reloadPhotos':case 'feedReloadPhotos':case 'source':case 'kind':case 'choosePhoto':case 'submitPhoto':case 'discardPhoto':case 'postLike':case 'postComment':case 'postCommentSubmit':
       if(['upload','photo','reloadPhotos'].includes(act))parentSheet=rootSheet
       photos.handle(act,id,extra);break
     case 'locate':directory.reset(id);changeTab('map');directory.open(id,true);break
@@ -2128,27 +2304,32 @@ function dispatch(act,id,extra){
       if(origin&&auth.signedIn)syncHistory(entries)
       break
     }
-    case 'person': case 'filter':roomEditing=false;tasteEditing=false;personIndex=act==='person'?Number(id):null
-      draft={...(personIndex===null?state.prefs:group[personIndex])};filters();break
+    case 'filter':draftPeriod=showPeriod;draftTasteChanged=false;roomEditing=false;tasteEditing=false;draft={...state.prefs,taste:dailyTaste()};filters();break
     case 'budget':case 'mins':draft[act]=Number(id);filters();break
-    case 'taste':draft.taste=id;filters();break
+    case 'taste':draftTasteChanged=true;draft.taste=id;filters();break
     case 'avoid':draft.avoid=draft.avoid.includes(id)?draft.avoid.filter(x=>x!==id):[...draft.avoid,id];filters();break
     case 'skip':case 'open':draft[act]=!draft[act];filters();break
-    case 'reset':draft={...defaults};filters();break
+    case 'reset':draftTasteChanged=true;draft={...defaults};filters();break
     case 'apply':
       if(roomEditing&&room&&auth.signedIn){
         const next={...draft,avoid:[...draft.avoid]}
-        state.prefs=next;drawn='';index=0;save()
-        const mine=room.members.find(m=>m.id===auth.user?.id)
-        if(mine)mine.prefs={...next,avoid:[...next.avoid]}
+        
+
         roomEditing=false;dialog.close();render();updateRoomPrefs(next)
       }else{
-        if(personIndex===null){state.prefs=draft;drawn='';index=0;save()}else group[personIndex]=draft
+        if(screen==='home'&&solo&&draftPeriod!==showPeriod){
+          showPeriod=draftPeriod
+          if(!showPeriod)saveDailyPref('period',false)
+          try{localStorage.setItem('meal.periodShortcut',showPeriod?'1':'0')}catch{}
+        }
+        // 仅调整预算或快捷入口时，不把今日临时口味写成长期偏好。
+        state.prefs={...draft,taste:draftTasteChanged?draft.taste:state.prefs.taste}
+        saveDailyPref('taste',draft.taste);index=0;recommendationIndex=0;save()
         roomEditing=false;dialog.close();render()
       }
       break
-    case 'less':if(group.length>2)group.pop();else say('至少需要两个人');render();break
-    case 'more':if(group.length<5)group.push({...defaults});else say('最多支持五个人');render();break
+
+
       case 'report':{
         if(!origin){state.report={state:id,at:Date.now()};save();directory.open('cart',true);break}
         const kind=id==='已出摊'?'stall-open':'stall-closed',owner=auth.user
@@ -2183,7 +2364,7 @@ if(origin&&pendingRoom)loadRoomPreview(pendingRoom)
 function loadMenu(){
   const jobs=[sync(request,origin),refreshCrowd(request,origin)]
   if(origin&&auth.signedIn)jobs.push(refreshAlerts())
-  return Promise.all(jobs).then(()=>{refreshStatus();if(!dialog.open&&screen!=='map')render();return loadCombos()}).catch(()=>{})
+  return Promise.all(jobs).then(()=>{refreshStatus();if(!dialog.open&&screen!=='map')render();}).catch(()=>{})
 }
 async function restore(){
   restoring=true;restoreError=false;render()
@@ -2207,10 +2388,14 @@ async function restore(){
 }
 if(origin)restore()
 window.addEventListener('meal-logout',()=>{
+  phraseQueue.length=0
+  hidePhrase()
   alerts.reset()
+  refreshPhotos().then(()=>{if(screen==='feed'&&!dialog.open)render()})
   resetAnnualReport()
   state.reviews=localReviews;state.history=guestHistory;resetTaste();rootSheet=parentSheet=null;dialog.close()
-  room=null;roomCandidate='';roomAteBusy=false;roomError='';roomMode='local';roomEditing=false;roomBusy=false;roomRefreshing=false;roomJoinCode=pendingRoom||'';roomPlanMode='';roomDialogError='';roomContactError='';roomReminderKey=''
+  roomRecoSeq++;roomRecoCache={signature:'',items:[]}
+  room=null;roomError='';roomMode='online';roomEditing=false;roomBusy=false;roomRefreshing=false;roomJoinCode=pendingRoom||'';roomPlanMode='';roomDialogError='';roomContactError='';roomReminderKey=''
   roomApps=[];roomAppsListing=null;roomAppsCode='';roomAppsStatus='idle';roomAppsError='';roomAppsSeq++;roomAppsCheckedAt=0;roomAppsSig=''
   squareItems=[];squareStatus='idle';squareError='';squareSeq++;squareLoading=false;squareFilter={area:'',tag:'',period:''};squareNextCursor=null;squareHasMore=false;squareLoadingMore=false;squareMoreError='';squarePageCount=0
   myMeals=null;myMealsStatus='idle';myMealsError='';myMealsSeq++;myMealsLoading=false
@@ -2230,19 +2415,26 @@ function refreshStatus(){
   })
 }
 setInterval(()=>{
+  if(origin&&screen==='feed'&&!document.hidden&&!dialog.open)loadFeedRooms()
   const jobs=[refreshCrowd(request,origin),origin&&auth.signedIn?refreshAlerts():Promise.resolve()]
   if(origin&&screen==='group'&&roomMode==='square')jobs.push(refreshRoomSquareSoft())
   if(origin&&screen==='group'&&['square','online'].includes(roomMode)&&auth.signedIn)jobs.push(loadMyMeals(true))
   Promise.all(jobs).then(()=>{if(!dialog.open&&(screen==='home'||screen==='group'))render();refreshStatus()})
 },30000)
-setInterval(pollRoom,1800)
+setInterval(pollRoom,800)
+window.addEventListener('online',pollRoom)
+window.addEventListener('focus',pollRoom)
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return
+  showNextPhrase()
   if(origin&&auth.signedIn)refreshAlerts()
   if(origin&&screen==='group'&&roomMode==='square')refreshRoomSquareSoft()
   if(origin&&screen==='group'&&['square','online'].includes(roomMode)&&auth.signedIn)loadMyMeals(true)
-  if(!dialog.open)Promise.all([loadMenu(),refreshPhotos()]).then(()=>{refreshStatus();pollRoom();if(auth.signedIn)loadTaste();if(screen==='feed')loadLeaderboard()})
+  pollRoom()
+  if(screen==='feed')loadFeedRooms()
+  if(!dialog.open)Promise.all([loadMenu(),refreshPhotos()]).then(()=>{refreshStatus();if(auth.signedIn)loadTaste();if(screen==='feed')loadLeaderboard()})
 })
+
 
 
 

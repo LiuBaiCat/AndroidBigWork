@@ -14,13 +14,13 @@ export function discover(ui){
   let filters={...defaults},focus='',groups=[],planKey='overview',session=0
   const find=id=>places.find(p=>p.id===id)
   function page(){
-    return `<div class="line"><h1>寻味地图</h1>${btn('addVenue',icon(Plus)+'添加商家','link')}</div>
+    return `<section class="explore"><div class="line exploreTitle"><h1>寻味地图</h1>${btn('addVenue',icon(Plus)+'添加商家','link')}</div>
     <div class="searchBox">${icon(Search)}<input type="search" aria-label="查找餐饮点" placeholder="搜菜名、商家或窗口" maxlength="50"></div>
-    <div class="segments mapSources">${[['overview','总览'],['canteen','一食堂'],['backstreet','后街']].map(([key,t])=>btn('plan:'+key,t)).join('')}</div>
+    <div class="segments mapSources">${[['overview','总览'],['canteen','一食堂'],['backstreet','后街']].map(([key,t])=>btn('plan:'+key,icon(({overview:MapPin,canteen:Utensils,backstreet:Store})[key])+t)).join('')}</div>
     <div class="quick"></div><div id="campus" aria-label="校园美食地图"></div>
     <div class="mapInfo"><small id="mapNote"></small><div id="switchMap"></div></div>
     <div class="line"><h3 id="resultCount"></h3></div>
-    <div id="places"></div><div class="campusActions"></div>`
+    <div id="places"></div><div class="campusActions"></div></section>`
   }
   function chips(){
     const chip=(key,text,on)=>btn(key,text,'chip'+(on?' on':''),'aria-pressed="'+!!on+'"')
@@ -82,7 +82,7 @@ export function discover(ui){
     el('#places').hidden=!overview
     const visible=matches.map(g=>g.members[0]).sort((a,b)=>a.code.localeCompare(b.code))
     const others=all.filter(g=>!g.members[0].planOnly)
-    el('#resultCount').innerHTML=(filters.q?'搜索结果':'校园餐饮')+'<span>'+visible.length+' 家</span>'
+    el('#resultCount').innerHTML=(filters.q?'搜索结果':'校园餐饮')+'<span>'+(visible.length+others.length)+' 家</span>'
     el('#places').innerHTML=overview?(visible.map(p=>guideCard(p)).join('')+
       (others.length?'<h3 class="extraPlaces">其他地点 · 含演示数据</h3>'+others.map(listItem).join(''):'')||
       '<div class="blank">没找到相关地点'+btn('clearMap','清空搜索','link wide')+'</div>'):''

@@ -50,7 +50,18 @@ try{
    await click(viewer,'submitPhoto');await viewer.waitForSelector('dialog',{state:'hidden'})
  }
  assert.equal((await pending()).length,2);assert.ok((await pending()).every(x=>x.place==='east'&&!x.dish&&x.source==='student'))
- assert.deepEqual(errors,[]);console.log('两会话投稿、失败重试、审核和公开读取通过')
+ await click(viewer,'tab:feed')
+ const post=viewer.locator('[data-post-id="'+entry.id+'"]')
+ await post.waitFor()
+ await click(viewer,'postLike:'+entry.id)
+ await viewer.waitForFunction(id=>document.querySelector('[data-post-id="'+id+'"] [data-act^="postLike:"]')?.getAttribute('aria-pressed')==='true',entry.id)
+ await click(viewer,'postComment:'+entry.id)
+ await viewer.fill('#postCommentText','双账号动态评论测试')
+ await click(viewer,'postCommentSubmit:'+entry.id)
+ await viewer.getByText('双账号动态评论测试').waitFor()
+ assert.equal(await post.locator('[data-act^="postLike:"]').getAttribute('aria-pressed'),'true')
+ assert.ok((await post.locator('.commentsBtn').innerText()).includes('1'))
+ assert.deepEqual(errors,[]);console.log('两会话投稿、失败重试、审核、按时间动态交互与评论通过')
 }finally{
  await browser?.close();server.kill();if(server.exitCode===null)await once(server,'exit');rmSync(dir,{recursive:true,force:true})
 }

@@ -11,10 +11,10 @@ export function management({dialog,html,icon,btn,sheet,heading,say,render}){
   const row=(act,title,note,symbol)=>btn(act,(symbol?icon(symbol):'')+'<div class="grow"><b>'+html(title)+'</b><small>'+html(note)+'</small></div>'+icon(ChevronRight),'row')
   const entries=()=>!auth.signedIn?'':row('merchant','商家中心','认领店铺、维护菜单和营业状态',Store)+
     (auth.user.moderator?row('moderation','审核中心','商家、位置、认领、照片与菜单',ClipboardCheck)+row('roomReports','约饭举报','处理公开约饭房卡举报',Flag):'')
-  let previous,busy=false,preview
+  let previous,busy=false,previews=[]
   function release(){
-    if(preview)URL.revokeObjectURL(preview)
-    preview=null
+    previews.forEach(url=>URL.revokeObjectURL(url))
+    previews=[]
   }
   dialog.addEventListener('close',()=>{
     if(dialog.open)return
@@ -130,25 +130,27 @@ export function management({dialog,html,icon,btn,sheet,heading,say,render}){
       <ol>${menuItems.map(row=>'<li><span>'+html(row.name)+'</span><strong>¥'+html(row.price)+'</strong></li>').join('')}</ol>
     </section>`:''
     const previewable=item.category==='photo'||isMenu
+    const count=!isMenu&&[2,3].includes(d.imageCount)?d.imageCount:1
     show(type,button('back','‹ 审核中心',queue,'link')+'<small>账号 #'+item.uid+' · '+new Date(item.created).toLocaleString()+'</small>'+
       info.filter(Boolean).map(t=>'<p>'+html(t)+'</p>').join('')+menuReview+
       (d.proof?'<small>请线下核验经营关系。通过后该账号可直接修改菜单及营业状态。</small>':'')+
-      (previewable?'<img class="full'+(isMenu?' menuReviewPhoto':'')+'" alt="'+(isMenu?'待审核菜单照片':'待审核照片')+'">':'')+
+      (previewable?('<img class="full'+(isMenu?' menuReviewPhoto':'')+'" alt="'+(isMenu?'待审核菜单照片':'待审核照片')+'">').repeat(count):'')+
       '<div class="actions">'+button('reject','驳回',()=>decide('reject'),'secondary')+button('approve','通过',()=>decide('approve'))+'</div>',queue)
     if(previewable){
-      const img=dialog.querySelector('img.full')
+      const images=[...dialog.querySelectorAll('img.full')]
       const accept=dialog.querySelector('[data-do=approve]')
-      if(!img||!accept)return
+      if(images.length!==count||!accept)return
       accept.disabled=true
-      const r=await fetch(origin+'/api/moderation/preview/'+item.id,{headers:headers(),redirect:'error',signal:AbortSignal.timeout(15000)})
-      if(!r.ok)throw Error('预览失败，请返回重试')
-      const blob=await r.blob()
-      if(img.isConnected){
-        preview=URL.createObjectURL(blob)
-        img.onload=()=>{if(accept.isConnected)accept.disabled=false}
-        img.onerror=()=>say('图片预览失败，请返回重试')
-        img.src=preview
-      }
+      await Promise.all(images.map(async(img,index)=>{
+        const r=await fetch(origin+'/api/moderation/preview/'+item.id+(index?'?index='+index:''),{headers:headers(),redirect:'error',signal:AbortSignal.timeout(15000)})
+        if(!r.ok)throw Error('预览失败，请返回重试')
+        const blob=await r.blob()
+        if(!img.isConnected)return
+        const url=URL.createObjectURL(blob)
+        previews.push(url);img.src=url
+        try{await img.decode()}catch{throw Error('图片预览失败，请返回重试')}
+      }))
+      if(accept.isConnected)accept.disabled=false
     }
   }
   const reportStatus={pending:'待处理',dismissed:'已驳回',upheld:'已下架'}
@@ -165,7 +167,7 @@ export function management({dialog,html,icon,btn,sheet,heading,say,render}){
   }
   function reviewReport(item){
     const card=item.listing||{},pending=item.status==='pending'
-    const info=[card.hostName&&('发起人 '+card.hostName),card.meetPoint&&(card.area+' · '+card.meetPoint),card.meetAt&&new Date(card.meetAt).toLocaleString('zh-CN'),card.budgetMin&&('预算 ¥'+card.budgetMin+(card.budgetMax!==card.budgetMin?'–¥'+card.budgetMax:'')),card.tags?.length&&('标签 '+card.tags.join('、')),'公开状态：'+(card.statusText||'未知'),'举报理由：'+item.reasonLabel,'举报人：'+item.reporterName,'同一房卡累计举报：'+item.reportCount+' 条','处理状态：'+reportStatus[item.status]]
+    const info=[card.hostName&&('发起人 '+card.hostName),card.area&&('所在区域 '+card.area),card.meetAt&&new Date(card.meetAt).toLocaleString('zh-CN'),card.budgetMin&&('预算 ¥'+card.budgetMin+(card.budgetMax!==card.budgetMin?'–¥'+card.budgetMax:'')),card.tags?.length&&('标签 '+card.tags.join('、')),'公开状态：'+(card.statusText||'未知'),'举报理由：'+item.reasonLabel,'举报人：'+item.reporterName,'同一房卡累计举报：'+item.reportCount+' 条','处理状态：'+reportStatus[item.status]]
     const decide=async action=>{
       await api('room-reports/'+item.id+'/'+action,{})
       await reportQueue()

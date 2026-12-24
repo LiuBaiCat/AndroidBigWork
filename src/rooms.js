@@ -4,7 +4,7 @@ const valid=/^[A-HJ-NP-Z2-9]{6}$/
 export const ROOM_MEET_POINTS=Object.freeze(['一食堂门口','二食堂门口','杏坛广场','校车站','图书馆南侧','东门','后街入口'])
 export const ROOM_QUICK_MINUTES=Object.freeze([30,60,120,240])
 export const ROOM_VOTES=Object.freeze(['想去','都行','不想去'])
-export const ROOM_PHRASES=Object.freeze(['我到了','在集合点等你','晚 5 分钟','改到 12:30','今天不去了'])
+export const ROOM_PHRASES=Object.freeze(['我到了','在集合点等你','晚 5 分钟','今天不去了'])
 export const ROOM_MAX_AHEAD=24*60*60*1000
 
 export function cleanRoomCode(value){

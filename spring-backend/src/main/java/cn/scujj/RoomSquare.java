@@ -187,7 +187,7 @@ class RoomSquare {
     Map<String,Object> publicCard(Listing l){
         String period=periodOf(l.meetAt());
         Map<String,Object> out=new LinkedHashMap<>();
-        out.put("id",l.id());out.put("hostName",l.hostName());out.put("meetAt",l.meetAt());out.put("meetPoint",l.meetPoint());
+        out.put("id",l.id());out.put("hostName",l.hostName());out.put("meetAt",l.meetAt());
         out.put("area",l.area());out.put("period",period);out.put("periodLabel",PERIOD_LABELS.get(period));
         out.put("memberCount",l.memberCount());out.put("slotsLeft",Math.max(0,ROOM_CAPACITY-l.memberCount()));
         out.put("budgetMin",l.budgetMin());out.put("budgetMax",l.budgetMax());out.put("tags",tagsList(l.tags()));
@@ -257,6 +257,7 @@ class RoomSquare {
             .put("memberCount",l.memberCount()).put("slotsLeft",Math.max(0,ROOM_CAPACITY-l.memberCount()))
             .put("budgetMin",l.budgetMin()).put("budgetMax",l.budgetMax()).put("updated",l.updated());
         out.set("tags",json.valueToTree(tagsList(l.tags())));
+        out.put("sharedToFeed",PUBLIC_ACTIVE.contains(l.status())&&isShared(l.id()));
         if(l.closedReason()!=null)out.put("closedReason",l.closedReason());
         return out;
     }
@@ -447,6 +448,24 @@ class RoomSquare {
         }catch(Exception ex){throw new Problem(400,"分页游标无效");}
     }
 
+    private boolean isShared(String id){
+        return Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM room_feed_shares WHERE listing_id=?)",Boolean.class,id));
+    }
+
+    @GetMapping("/room-feed")
+    @Transactional
+    public List<Map<String,Object>> roomFeed(){
+        long now=System.currentTimeMillis();
+        reconcile(now);
+        return db.query("SELECT "+LISTING_COLUMNS+",shared_at FROM room_listings JOIN room_feed_shares ON listing_id=id "+
+                "WHERE status='active' AND meet_at>? AND member_count<? ORDER BY shared_at DESC,id DESC LIMIT 12",
+            (r,i)->{
+                Map<String,Object> card=publicCard(mapListing(r,i));
+                card.put("sharedAt",r.getLong("shared_at"));
+                return card;
+            },now,ROOM_CAPACITY);
+    }
+
     @GetMapping("/room-square")
     @Transactional
     public Map<String,Object> square(@RequestParam(name="area",required=false)String area,
@@ -550,6 +569,8 @@ class RoomSquare {
         if(room.has("decision")&&!room.get("decision").isNull())throw new Problem(409,"房间已拍板，不能再公开招募");
         if(room.path("members").size()>=ROOM_CAPACITY)throw new Problem(409,"房间已满员，不能再公开招募");
         Snapshot s=snapshot(room);
+        boolean share=input!=null&&input.path("shareToFeed").isBoolean()&&input.path("shareToFeed").booleanValue();
+        if(share&&s.meetAt()<=now)throw new Problem(409,"约饭时间已过，请先修改约定时间");
         Listing existing=listingByCode(code,true);
         if(existing!=null){
             if("blocked".equals(existing.status()))throw new Problem(403,"该房间公开内容已被管理员下架，不能重新发布");
@@ -570,9 +591,12 @@ class RoomSquare {
             db.update("UPDATE room_listings SET host_name=?,status='active',area=?,meet_at=?,meet_point=?,member_count=?,budget_min=?,budget_max=?,tags=?,published_at=?,updated=?,closed_reason=NULL WHERE id=?",
                 s.hostName(),s.area(),s.meetAt(),s.meetPoint(),s.memberCount(),s.budgetMin(),s.budgetMax(),tagData,now,now,listingId);
         }
+        if(share)db.update("INSERT INTO room_feed_shares(listing_id,shared_at) VALUES(?,?) ON DUPLICATE KEY UPDATE shared_at=?",listingId,now,now);
         db.update("UPDATE rooms SET revision=revision+1,updated=? WHERE code=?",now,code);
         Listing saved=listingById(listingId,false);
-        Map<String,Object> out=new LinkedHashMap<>();out.put("ok",true);out.put("listing",listingCardWithStatus(saved));
+        Map<String,Object> listing=listingCardWithStatus(saved);
+        listing.put("sharedToFeed",isShared(listingId));
+        Map<String,Object> out=new LinkedHashMap<>();out.put("ok",true);out.put("listing",listing);
         out.put("limits",Map.of("publishedRooms",MAX_PUBLISHED_ROOMS,"tags",MAX_TAGS));
         return out;
     }
@@ -593,6 +617,7 @@ class RoomSquare {
         if("withdrawn".equals(l.status()))return Map.of("ok",true,"listing",listingCardWithStatus(l));
         if(!PUBLIC_ACTIVE.contains(l.status()))throw new Problem(409,"当前状态无需撤回公开招募");
         updateListingState(l,snapshot(room),"withdrawn","withdrawn",now);
+        db.update("DELETE FROM room_feed_shares WHERE listing_id=?",l.id());
         finalizePending(l.id(),"closed","withdrawn",finalReason("withdrawn"),now);
         db.update("UPDATE rooms SET revision=revision+1,updated=? WHERE code=?",now,code);
         Listing saved=listingById(l.id(),false);

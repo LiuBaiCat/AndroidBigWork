@@ -11,7 +11,8 @@ export async function menuImportUi(browser,url){
   const adminPage=await adminContext.newPage();adminPage.setDefaultTimeout(12000)
   adminPage.on('pageerror',e=>adminErrors.push(e.message))
   const click=(p,act)=>p.locator('[data-act="'+act+'"]:visible').first().click()
-  const settle=p=>p.evaluate(()=>Promise.all(Array.from(document.images).map(img=>img.decode().catch(()=>{}))))
+  const settle=p=>p.waitForFunction(()=>Array.from(document.querySelectorAll('dialog[open] img'))
+    .every(img=>img.complete&&img.naturalWidth>0))
   const pageOverflow=p=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.body.scrollWidth<=innerWidth+1)
   const dialogOverflow=p=>p.evaluate(()=>{
     const d=document.querySelector('dialog')
@@ -27,7 +28,7 @@ export async function menuImportUi(browser,url){
     await page.goto(url)
     await click(page,'guest')
     await click(page,'tab:feed')
-    assert.ok((await page.locator('.feedIntroActions').innerText()).includes('拍照录菜单'))
+    assert.ok((await page.locator('.feedAux').innerText()).includes('拍照录菜单'))
 
     await click(page,'menuImport')
     await page.waitForSelector('#authForm')

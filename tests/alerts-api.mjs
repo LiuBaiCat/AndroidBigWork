@@ -177,7 +177,8 @@ export async function alertsApi(url){
   response=await call('rooms/'+reminderCode+'/join',rg.token,{prefs})
   assert.equal(response.status,200)
   const firstRoomAlerts=await (await call('notifications',rh.token)).json()
-  const firstRoomNotes=firstRoomAlerts.items.filter(row=>row.targetType==='room'&&row.targetId===reminderCode)
+  assert.equal(firstRoomAlerts.items.filter(row=>row.targetId===reminderCode&&row.state==='room-update'&&row.reason.includes('加入')).length,1)
+  const firstRoomNotes=firstRoomAlerts.items.filter(row=>row.targetType==='room'&&row.targetId===reminderCode&&row.state==='upcoming')
   assert.equal(firstRoomNotes.length,1,'约定前 10 分钟生成一条房间提醒')
   assert.equal(firstRoomNotes[0].place,'room:'+reminderCode,'房间提醒使用独立去重空间')
   assert.equal(firstRoomNotes[0].eventId,roomMeetAt,'同一约定时间作为提醒事件编号')
@@ -188,9 +189,9 @@ export async function alertsApi(url){
   assert.ok(firstRoomNotes[0].reason.includes('杏坛广场'))
   assert.ok(firstRoomNotes[0].reason.includes('不是系统锁屏推送'))
   const repeatedRoomAlerts=await (await call('notifications',rh.token)).json()
-  assert.equal(repeatedRoomAlerts.items.filter(row=>row.targetType==='room'&&row.targetId===reminderCode).length,1,'重复刷新不重复生成房间提醒')
+  assert.equal(repeatedRoomAlerts.items.filter(row=>row.targetType==='room'&&row.targetId===reminderCode&&row.state==='upcoming').length,1,'重复刷新不重复生成房间提醒')
   const guestRoomAlerts=await (await call('notifications',rg.token)).json()
-  assert.equal(guestRoomAlerts.items.filter(row=>row.targetType==='room'&&row.targetId===reminderCode).length,1,'房间成员各自收到提醒')
+  assert.equal(guestRoomAlerts.items.filter(row=>row.targetType==='room'&&row.targetId===reminderCode&&row.state==='upcoming').length,1,'房间成员各自收到提醒')
   const outsiderRoomAlerts=await (await call('notifications',ro.token)).json()
   assert.equal(outsiderRoomAlerts.items.length,0,'非房间成员不收到房间提醒')
 
@@ -200,12 +201,12 @@ export async function alertsApi(url){
   const laterRoom=await response.json(),laterCode=laterRoom.code
   await call('rooms/'+laterCode+'/join',rg.token,{prefs})
   const beforeWindow=await (await call('notifications',rh.token)).json()
-  assert.equal(beforeWindow.items.filter(row=>row.targetId===laterCode).length,0,'提前超过 10 分钟不生成到点提醒')
+  assert.equal(beforeWindow.items.filter(row=>row.targetId===laterCode&&row.state==='upcoming').length,0,'提前超过 10 分钟不生成到点提醒')
   const movedAt=Date.now()+10*60*1000
   response=await call('rooms/'+laterCode+'/plan',rh.token,{meetAt:movedAt,meetPoint:'东门'})
   assert.equal(response.status,200)
   const afterMove=await (await call('notifications',rh.token)).json()
-  const movedNotes=afterMove.items.filter(row=>row.targetType==='room'&&row.targetId===laterCode)
+  const movedNotes=afterMove.items.filter(row=>row.targetType==='room'&&row.targetId===laterCode&&row.state==='upcoming')
   assert.equal(movedNotes.length,1,'房主改约到 10 分钟内后生成新事件提醒')
   assert.equal(movedNotes[0].eventId,movedAt)
   assert.ok(movedNotes[0].reason.includes('东门'))
@@ -215,7 +216,7 @@ export async function alertsApi(url){
   await call('rooms/'+leaveRoom.code+'/join',rh.token,{prefs})
   await call('rooms/'+leaveRoom.code+'/leave',rh.token,{})
   const hostLeftCheck=await (await call('notifications',rg.token)).json()
-  assert.equal(hostLeftCheck.items.filter(row=>row.targetId===leaveRoom.code).length,1,'仍留在房间的成员收到提醒')
+  assert.equal(hostLeftCheck.items.filter(row=>row.targetId===leaveRoom.code&&row.state==='upcoming').length,1,'仍留在房间的成员收到提醒')
   const leftGuestCheck=await (await call('notifications',rh.token)).json()
   assert.equal(leftGuestCheck.items.filter(row=>row.targetId===leaveRoom.code).length,0,'已离房成员不再收到该房间提醒')
   const closingRoom=await (await call('rooms',ro.token,{prefs,meetAt:Date.now()+10*60*1000,meetPoint:'后街入口'})).json()
@@ -224,3 +225,5 @@ export async function alertsApi(url){
   assert.equal(afterClose.items.filter(row=>row.targetId===closingRoom.code).length,0,'已结束房间不再生成到点提醒')
   console.log('提醒 API：未登录拦截、幂等订阅、跨会话恢复、账号隔离、去重、取消后不触发、已读隔离、现场反馈与饭搭子到点提醒通过')
 }
+
+

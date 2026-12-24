@@ -15,7 +15,7 @@ const server=createServer(async(req,res)=>{
       for(const name of ['authorization','content-type','x-photo-caption'])if(req.headers[name])headers[name]=req.headers[name]
       let body
       if(req.method==='POST'){
-        const limit=url.pathname==='/api/photos'?3145728:url.pathname==='/api/menu-imports'?4194304:16384
+        const limit=url.pathname==='/api/photos'?(/^multipart\/form-data/i.test(req.headers['content-type'])?10485760:3145728):url.pathname==='/api/menu-imports'?4194304:16384
         let size=0
         const chunks=[]
         for await(const chunk of req){
@@ -41,7 +41,7 @@ const blocked=new Set([1,7,9,11,13,15,17,19,20,21,22,23,25,37,42,43,53,69,77,79,
 const port=Number(process.env.PORT||4173)
 const listen=()=>new Promise((resolve,reject)=>{
   server.once('error',reject)
-  server.listen(port===0?0:port,'127.0.0.1',()=>{
+  server.listen(port===0?0:port,'0.0.0.0',()=>{
     server.off('error',reject)
     const actual=server.address().port
     if(port===0&&blocked.has(actual)){server.close(()=>listen().then(resolve,reject));return}

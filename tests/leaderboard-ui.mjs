@@ -40,14 +40,23 @@ export async function leaderboardUi(browser,url){
   page.on('pageerror',e=>errors.push(e.message))
   const click=act=>page.locator('[data-act="'+act+'"]:visible').first().click()
   const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.body.scrollWidth<=innerWidth+1)
-  const settle=async()=>{await page.evaluate(()=>Promise.all(Array.from(document.images).map(img=>img.decode().catch(()=>{}))));await page.waitForTimeout(350)}
+  const settle=async()=>{
+    // 离屏的延迟加载图片可能尚未发起请求，只等待本次截图可见的图片。
+    await page.waitForFunction(()=>Array.from(document.images).every(img=>{
+      const box=img.getBoundingClientRect()
+      return !box.width||!box.height||box.bottom<=0||box.top>=innerHeight||
+        box.left>=innerWidth||box.right<=0||(img.complete&&img.naturalWidth>0)
+    }))
+  }
   try{
     await page.goto(url);await click('guest');await click('tab:feed')
     await page.waitForSelector('.leaderItem')
     const board=await page.locator('.leaderBoard').innerText()
     assert.ok(board.includes('校园排行榜'))
-    assert.ok(board.includes('综合分 = 食评评分合计 + 收藏 × 2 + 现场反馈 × 0.5'))
-    assert.ok(board.includes('每道菜至少 4 条样本且 2 人参与'))
+    await page.locator('.leaderMore summary').click()
+    const expandedBoard=await page.locator('.leaderBoard').innerText()
+    assert.ok(expandedBoard.includes('综合分 = 食评评分合计 + 收藏 × 2 + 现场反馈 × 0.5'))
+    assert.ok(expandedBoard.includes('每道菜至少 4 条样本且 2 人参与'))
     assert.ok(board.includes('罗勒鸡肉饭'))
     assert.ok(board.includes('香煎鱼排饭'))
     assert.equal(await page.locator('.leaderItem').count(),2,'两道达门槛菜品上榜')
@@ -58,13 +67,14 @@ export async function leaderboardUi(browser,url){
     assert.ok(pending.includes('香辣鲜虾饭'))
     assert.ok(pending.includes('3/4 条样本'))
     assert.ok(pending.includes('2/2 人参与'))
+    await page.locator('.leaderMore summary').click()
     await settle()
     await page.screenshot({path:'.test-shots/v08-leaderboard-browser.png'})
 
     await click('leaderPeriod:month')
     await page.waitForFunction(()=>document.querySelector('.leaderPeriods .selected')?.innerText.includes('30'))
     await page.waitForSelector('.leaderItem')
-    await page.waitForFunction(()=>document.querySelector('.leaderHead .metaPill')?.innerText.includes('30'))
+    await page.waitForFunction(()=>document.querySelector('.leaderPeriods .selected')?.innerText.includes('30'))
     assert.ok((await page.locator('.leaderBoard').innerText()).includes('近 30 天'))
     await settle()
     await page.screenshot({path:'.test-shots/v08-leaderboard-month.png'})
@@ -119,7 +129,7 @@ export async function leaderboardUi(browser,url){
       await page2.fill('[name=username]',c.username);await page2.fill('[name=password]',c.password)
       await page2.click('#authForm [type=submit]')
       await page2.waitForSelector('[data-act="tab:feed"]')
-      await page2.locator('[data-act="tab:feed"]:visible').click()
+      await page2.locator('nav [data-act="tab:feed"]:visible').click()
       await page2.waitForSelector('.feedCard')
       await page2.locator('.feedCard [data-act="dish:salad"]').first().click()
       await page2.waitForSelector('dialog[open]')

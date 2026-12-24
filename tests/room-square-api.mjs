@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process'
 const HOUR=60*60*1000
 const prefs=(patch={})=>({budget:15,mins:10,taste:'不限',avoid:[],open:false,skip:false,...patch})
 const future=(ms=90*60*1000)=>Date.now()+ms
-const PUBLIC_KEYS=['area','budgetMax','budgetMin','hostName','id','meetAt','meetPoint','memberCount','period','periodLabel','publishedAt','slotsLeft','tags']
+const PUBLIC_KEYS=['area','budgetMax','budgetMin','hostName','id','meetAt','memberCount','period','periodLabel','publishedAt','slotsLeft','tags']
 const FORBIDDEN=['roomCode','code','members','memberList','prefs','avoid','contact','contacts','events','votes','decision','applications','applicationList','listingIdSecret']
 const noCodeKeys=(value,path='root')=>{
   if(Array.isArray(value)){value.forEach((item,index)=>noCodeKeys(item,path+'['+index+']'));return}
@@ -78,7 +78,7 @@ export async function roomSquareApi(url){
   assert.deepEqual(Object.keys(publicA).sort(),[...PUBLIC_KEYS].sort(),'公开房卡只返回结构化摘要字段')
   noCodeKeys(baseSquare)
   assert.equal(JSON.stringify(baseSquare).includes('"roomCode"'),false,'公开广场响应不含房间码字段')
-  assert.equal(publicA.area,'一食堂');assert.equal(publicA.meetPoint,'一食堂门口');assert.equal(publicA.hostName,hostA.username)
+  assert.equal(publicA.area,'一食堂');assert.equal('meetPoint' in publicA,false);assert.equal(publicA.hostName,hostA.username)
   assert.equal(publicA.memberCount,1);assert.equal(publicA.slotsLeft,4);assert.equal(publicA.budgetMin,15);assert.equal(publicA.budgetMax,15)
   assert.deepEqual(publicA.tags,['清淡','快速解决']);assert.ok(['morning','lunch','afternoon','evening'].includes(publicA.period))
 
@@ -176,7 +176,7 @@ export async function roomSquareApi(url){
   const planned=await call('rooms/'+roomA.code+'/plan',hostA.token,{meetAt:nextMeetAt,meetPoint:'东门'})
   assert.equal(planned.status,200);const plannedRoom=await planned.json();assert.equal(plannedRoom.listing.area,'东门')
   const publicAAfterPlan=await findSquare(listingA.id)
-  assert.equal(publicAAfterPlan.meetAt,nextMeetAt);assert.equal(publicAAfterPlan.meetPoint,'东门');assert.equal(publicAAfterPlan.area,'东门')
+  assert.equal(publicAAfterPlan.meetAt,nextMeetAt);assert.equal('meetPoint' in publicAAfterPlan,false);assert.equal(publicAAfterPlan.area,'东门')
   assert.equal(publicAAfterPlan.budgetMin,15);assert.equal(publicAAfterPlan.budgetMax,20,'公开预算范围随当前成员偏好实时更新')
   const memberPlanNotice=(await notifications(applicant2)).items.find(item=>item.targetType==='room'&&item.state==='plan')
   assert.ok(memberPlanNotice,'房间时间/集合点变化提醒其他成员')

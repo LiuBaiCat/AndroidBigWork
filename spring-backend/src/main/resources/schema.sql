@@ -12,6 +12,26 @@ CREATE TABLE IF NOT EXISTS posts (
  fingerprint CHAR(64) UNIQUE, reviewer BIGINT, reviewed BIGINT, image MEDIUMBLOB, thumb MEDIUMBLOB,
  INDEX(status,category,created), FOREIGN KEY(uid) REFERENCES accounts(id)
 );
+-- The cover stays in posts for compatibility. Positions 1 and 2 share its moderation status.
+CREATE TABLE IF NOT EXISTS post_images (
+ post_id CHAR(36) NOT NULL, position_no TINYINT NOT NULL,
+ image MEDIUMBLOB NOT NULL, thumb MEDIUMBLOB NOT NULL,
+ PRIMARY KEY(post_id,position_no),
+ FOREIGN KEY(post_id) REFERENCES posts(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS post_likes (
+ post_id CHAR(36) NOT NULL, uid BIGINT NOT NULL, created BIGINT NOT NULL,
+ PRIMARY KEY(post_id,uid), INDEX idx_post_likes_uid_created(uid,created),
+ FOREIGN KEY(post_id) REFERENCES posts(id) ON DELETE CASCADE,
+ FOREIGN KEY(uid) REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS post_comments (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, post_id CHAR(36) NOT NULL, uid BIGINT NOT NULL,
+ username VARCHAR(24) NOT NULL, body VARCHAR(500) NOT NULL, created BIGINT NOT NULL,
+ INDEX idx_post_comments_post_created(post_id,created,id),
+ FOREIGN KEY(post_id) REFERENCES posts(id) ON DELETE CASCADE,
+ FOREIGN KEY(uid) REFERENCES accounts(id)
+);
 CREATE TABLE IF NOT EXISTS venues (
  id CHAR(36) PRIMARY KEY, payload JSON NOT NULL, revision INT NOT NULL, created BIGINT NOT NULL
 );
@@ -109,6 +129,13 @@ CREATE TABLE IF NOT EXISTS room_listings (
  INDEX idx_room_listings_public(status,meet_at),
  INDEX idx_room_listings_host(host_uid,status,updated),
  FOREIGN KEY(host_uid) REFERENCES accounts(id)
+);
+-- Only explicit feed shares are visible in the timeline. Reuse the public listing lifecycle.
+CREATE TABLE IF NOT EXISTS room_feed_shares (
+ listing_id CHAR(36) PRIMARY KEY,
+ shared_at BIGINT NOT NULL,
+ INDEX idx_room_feed_time(shared_at),
+ FOREIGN KEY(listing_id) REFERENCES room_listings(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS room_applications (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,

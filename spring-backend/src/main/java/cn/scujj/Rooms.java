@@ -6,7 +6,11 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.SecureRandom;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.*;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import static cn.scujj.Catalog.check;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -110,6 +114,23 @@ class Rooms {
         var event=events.addObject().put("type",type).put("by",uid).put("byName",username).put("at",now)
             .put("text",text.length()<=120?text:text.substring(0,120));
         while(events.size()>20)events.remove(0);
+    }
+    void notifyRoomMembers(ObjectNode room,long actor,String kind,String message,long now){
+        String code=room.path("code").asText("");
+        if(!code.matches("[A-HJ-NP-Z2-9]{6}"))return;
+        KeyHolder keys=new GeneratedKeyHolder();
+        db.update(connection->{
+            PreparedStatement statement=connection.prepareStatement(
+                "INSERT INTO room_notice_events(room_code,kind,actor_uid,subject_uid,created) VALUES(?,?,?,NULL,?)",Statement.RETURN_GENERATED_KEYS);
+            statement.setString(1,code);statement.setString(2,kind);statement.setLong(3,actor);statement.setLong(4,now);return statement;
+        },keys);
+        Number generated=keys.getKey();if(generated==null)return;
+        long eventId=generated.longValue();String text=message.length()<=180?message:message.substring(0,180);
+        for(JsonNode raw:room.path("members")){
+            long uid=raw.path("id").asLong(0);if(uid<=0||uid==actor)continue;
+            db.update("INSERT IGNORE INTO notifications(uid,target_type,target_id,place,event_id,state,reason,demo,created,read_at) VALUES(?,?,?,?,?,?,?,FALSE,?,NULL)",
+                uid,"room",code,"room:"+code,eventId,"room-update",text,now);
+        }
     }
     String code(String raw){
         String c=raw==null?"":raw.strip().toUpperCase(Locale.ROOT);
@@ -252,6 +273,7 @@ class Rooms {
         var members=room.putArray("members");
         var item=members.addObject();
         initMember(json,item,user.id(),user.username(),normalizePrefs(json,input.path("prefs")));
+        item.put("prefsReady",input.path("prefsReady").asBoolean(true));
         String code=newCode(now);room.put("code",code);
         long expires=expires(at,now);
         db.update("INSERT INTO rooms(code,payload,revision,created,updated,expires) VALUES(?,?,1,?,?,?)",code,room.toString(),now,now,expires);
@@ -282,6 +304,83 @@ class Rooms {
         return view(room,row,now,user.id());
     }
 
+    @GetMapping("/{raw}/recommendations")
+    @Transactional(noRollbackFor=Problem.class)
+    Map<String,Object> recommendations(HttpServletRequest req,@PathVariable String raw){
+        var viewer=accounts.me(req);long now=System.currentTimeMillis();cleanup(now);
+        String code=code(raw);var row=row(code,true);var room=load(row,false,now);
+        if(member(room,viewer.id())==null)throw new Problem(403,"只有房间成员可以查看共同推荐");
+        JsonNode members=room.path("members");
+        List<Map<String,Object>> items=new ArrayList<>();
+        List<JsonNode> ready=new ArrayList<>();
+        for(var member:members)if(member.path("prefsReady").asBoolean(true))ready.add(member);
+        if(!ready.isEmpty()){
+            long meetAt=room.path("meetAt").asLong(now);
+            for(var place:catalog.published()){
+                String placeId=place.path("id").asText("");
+                int maxMins=place.path("mins").asInt(999),score=0;boolean all=true;
+                if(placeId.isBlank())continue;
+                List<Map<String,Object>> picks=new ArrayList<>();
+                var menu=roomMenu(placeId,place);
+                for(var memberNode:ready){
+                    JsonNode prefs=memberNode.path("prefs");
+                    if(!prefs.isObject()||maxMins>prefs.path("mins").asInt(0)||prefs.path("budget").asInt(0)<1||prefs.path("open").asBoolean(false)&&!openAt(place,meetAt)){all=false;break;}
+                    ObjectNode chosen=null;
+                    for(var meal:menu){
+                        if(!roomMealAllowed(meal,prefs))continue;
+                        chosen=meal;break;
+                    }
+                    if(chosen==null){all=false;break;}
+                    int memberRank=roomMealRank(menu,chosen,prefs);
+                    score+=memberRank;
+                    Map<String,Object> dish=new LinkedHashMap<>();
+                    dish.put("id",chosen.path("id").asText());dish.put("name",chosen.path("name").asText(chosen.path("id").asText()));
+                    dish.put("taste",chosen.path("taste").asText("未标注"));dish.put("price",chosen.path("price").asDouble(0));
+                    picks.add(Map.of("member",Map.of("id",memberNode.path("id").asLong(),"username",memberNode.path("username").asText("成员")),"dish",dish,"rank",memberRank));
+                }
+                if(all){
+                    Map<String,Object> safePlace=new LinkedHashMap<>();safePlace.put("id",placeId);safePlace.put("name",place.path("name").asText(placeId));safePlace.put("location",place.path("location").asText(""));safePlace.put("mins",maxMins);
+                    items.add(Map.of("place",safePlace,"picks",picks,"score",score,"open",openAt(place,meetAt),"maxMins",maxMins,"at",meetAt,"statusText",openAt(place,meetAt)?"按约定时间营业":"营业时间待核实"));
+                }
+            }
+        }
+        items.sort(Comparator.<Map<String,Object>>comparingInt(item->((Number)item.get("score")).intValue()).thenComparing(item->Boolean.TRUE.equals(item.get("open"))?0:1).thenComparingInt(item->((Number)item.get("maxMins")).intValue()));
+        if(items.size()>3)items=new ArrayList<>(items.subList(0,3));
+        return Map.of("items",items,"revision",row.revision,"at",now,"readyCount",ready.size(),"memberCount",members.size());
+    }
+
+    List<ObjectNode> roomMenu(String placeId,ObjectNode place){
+        List<ObjectNode> out=new ArrayList<>();
+        for(var sample:DemoCatalog.DISHES)if(placeId.equals(sample.place())){
+            var meal=json.createObjectNode().put("id",sample.id()).put("name",sample.name()).put("price",sample.price()).put("taste",sample.taste());
+            var tags=meal.putArray("tags");for(String tag:sample.tags())tags.add(tag);out.add(meal);
+        }
+        for(var raw:place.path("menu"))if(raw instanceof ObjectNode meal&&meal.path("active").asBoolean(true))out.add(meal.deepCopy());
+        if(out.isEmpty()&&place.hasNonNull("dish"))out.add(json.createObjectNode().put("id","menu-"+placeId).put("name",place.path("dish").asText()).put("price",place.path("price").asDouble()).put("taste","未标注"));
+        return out;
+    }
+    boolean roomMealAllowed(ObjectNode meal,JsonNode prefs){
+        if(meal.path("price").asDouble(Double.MAX_VALUE)>prefs.path("budget").asDouble(0))return false;
+        String wanted=prefs.path("taste").asText("不限");
+        if(!"不限".equals(wanted)&&!wanted.equals(meal.path("taste").asText("")))return false;
+        JsonNode avoid=prefs.path("avoid"),tags=meal.path("tags");
+        if(avoid.isArray()&&!avoid.isEmpty()&&!tags.isArray())return false;
+        if(avoid.isArray()&&tags.isArray())for(JsonNode value:avoid)for(JsonNode tag:tags)if(tag.asText().equals(value.asText()))return false;
+        return true;
+    }
+    int roomMealRank(List<ObjectNode> menu,ObjectNode chosen,JsonNode prefs){
+        String taste=prefs.path("taste").asText("不限");int rank=0;
+        for(var meal:menu){if(!roomMealAllowed(meal,prefs))continue;if(meal==chosen||meal.path("id").equals(chosen.path("id")))return rank;rank++;}
+        return rank;
+    }
+    boolean openAt(ObjectNode place,long at){
+        JsonNode hours=place.path("hours");if(!hours.isArray()||hours.isEmpty())return false;
+        var time=java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+        int minute=time.getHour()*60+time.getMinute();
+        for(JsonNode range:hours)if(range.isArray()&&range.size()==2&&minute>=range.get(0).asInt()&&minute<range.get(1).asInt())return true;
+        return false;
+    }
+
     @PostMapping("/{raw}/join")
     @Transactional
     public ObjectNode join(HttpServletRequest req,@PathVariable String raw,@RequestBody ObjectNode input){
@@ -289,13 +388,17 @@ class Rooms {
         String code=code(raw);var row=row(code,true);var room=load(row,false,now);
         var existing=member(room,user.id());
         boolean added=false;
-        if(existing!=null)existing.set("prefs",normalizePrefs(json,input.path("prefs")));
+        if(existing!=null){
+            if(input.path("prefsReady").asBoolean(true))existing.put("prefsReady",true).set("prefs",normalizePrefs(json,input.path("prefs")));
+        }
         else{
             if(removedMember(room,user.id()))throw new Problem(403,"你已被房主移出该房间，不能通过房间码重新加入");
             if(room.path("members").size()>=5)throw new Problem(409,"房间已满，最多 5 人");
             var item=room.withArray("members").addObject();
             initMember(json,item,user.id(),user.username(),normalizePrefs(json,input.path("prefs")));
+            item.put("prefsReady",input.path("prefsReady").asBoolean(true));
             addEvent(room,"join",user.id(),user.username(),user.username()+" 加入了房间",now);
+            notifyRoomMembers(room,user.id(),"join",user.username()+" 加入了饭搭子房间，系统已按成员偏好更新推荐。",now);
             added=true;
         }
         save(code,room,now);
@@ -312,9 +415,11 @@ class Rooms {
         String code=code(raw);var row=row(code,true);var room=load(row,false,now);
         var existing=member(room,user.id());if(existing==null)throw new Problem(403,"你不在这个房间中");
         var nextPrefs=normalizePrefs(json,input.path("prefs"));
-        if(!samePrefs(existing.path("prefs"),nextPrefs)){
+        if(!existing.path("prefsReady").asBoolean(true)||!samePrefs(existing.path("prefs"),nextPrefs)){
+            existing.put("prefsReady",true);
             existing.set("prefs",nextPrefs);
             addEvent(room,"prefs",user.id(),user.username(),user.username()+" 更新了偏好",now);
+            notifyRoomMembers(room,user.id(),"prefs",user.username()+" 更新了饭搭子偏好，系统推荐已重新整理。",now);
         }
         save(code,room,now);
         square.afterPrefsChanged(room,now);
@@ -338,7 +443,7 @@ class Rooms {
         boolean pointChanged=!room.path("meetPoint").asText("").equals(previousMeetPoint);
         Long nextExpires=hasAt?expires(room.path("meetAt").asLong(),now):null;
         String what=hasAt&&hasPoint?"约定时间和集合点":hasAt?"约定时间":"集合点";
-        addEvent(room,"plan",user.id(),user.username(),"房主更新了"+what,now);
+        if(timeChanged||pointChanged)addEvent(room,"plan",user.id(),user.username(),"房主更新了"+what,now);
         save(code,room,now,nextExpires);
         square.afterPlanChanged(room,now,timeChanged,pointChanged);
         long end=nextExpires==null?row.expires:nextExpires;
@@ -434,6 +539,7 @@ class Rooms {
         String phrase=phraseNode.asText().strip();
         check(PHRASE_SET.contains(phrase),"只能发送预设短语");
         addEvent(room,"say",user.id(),user.username(),phrase,now);
+        if(Set.of("晚 5 分钟","今天不去了").contains(phrase))notifyRoomMembers(room,user.id(),"say",user.username()+" 的饭搭子动态："+phrase,now);
         save(code,room,now);
         return view(room,new Row(room.toString(),row.revision+1,row.created,row.expires),now,user.id());
     }

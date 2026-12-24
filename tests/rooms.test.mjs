@@ -108,7 +108,7 @@ test('拍板结果文案包含时间、集合点、地点与每人菜品',()=>{
   assert.equal(roomDecisionText({meetAt,meetPoint:'杏坛广场',decision:null},now),'')
 })
 test('预设短语和联系方式格式保持固定白名单',()=>{
-  assert.deepEqual(ROOM_PHRASES,['我到了','在集合点等你','晚 5 分钟','改到 12:30','今天不去了'])
+  assert.deepEqual(ROOM_PHRASES,['我到了','在集合点等你','晚 5 分钟','今天不去了'])
   assert.equal(validRoomContact('wechat','wx_abc-12'),true)
   assert.equal(validRoomContact('wechat','abc'),false)
   assert.equal(validRoomContact('wechat','abc 123'),false)

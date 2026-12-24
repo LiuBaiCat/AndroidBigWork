@@ -17,5 +17,5 @@ export function district(btn){
  '<text x="46" y="20">医务室</text><text x="157" y="20">第五综合楼</text><rect x="123" y="150" width="72" height="52" rx="8" fill="#f7ecd5"/><text x="159" y="179">杏坛广场</text><text x="50" y="215">校车站</text><text x="238" y="226">第一综合楼</text>'+
  Array.from({length:22},(_,i)=>'<circle cx="'+[95,217,115,201][i%4]+'" cy="'+(i%4<2?49+Math.floor(i/4)*30:149+Math.floor(i/4)*13)+'" r="4" fill="'+(i%3?'#94c69a':'#77ae83')+'"/>').join('')+
  '</svg>'+gate('canteen','dining','<b>一食堂</b><span>一楼 · '+hall+' 家</span>')+gate('backstreet','four','四综合楼')+gate('backstreet','three','三综合楼')+gate('backstreet','two','二综合楼')+
- '</div><div class="districtLinks">'+gate('canteen','overviewHall','一食堂 · '+hall+' 家  ›')+gate('backstreet','overviewStreet','后街 · '+street+' 家  ›')+'</div>'
+ '</div><div class="districtLinks">'+gate('canteen','overviewHall','<b>一食堂</b><small>'+hall+' 家窗口</small><i>›</i>')+gate('backstreet','overviewStreet','<b>后街</b><small>'+street+' 家店铺</small><i>›</i>')+'</div>'
 }

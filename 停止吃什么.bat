@@ -7,6 +7,11 @@ if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (
     set "PATH=%ProgramFiles%\PowerShell\7;%PATH%"
     goto run
 )
+set "runtime=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell"
+if exist "%runtime%\pwsh.exe" (
+    set "PATH=%runtime%;%PATH%"
+    goto run
+)
 echo 未找到 PowerShell 7，请安装后重试。
 set "rc=1"
 goto done

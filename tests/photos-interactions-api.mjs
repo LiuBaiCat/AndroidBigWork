@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+
+export async function photosInteractionApi(url){
+  const base=url.replace(/\/$/,'')
+  const register=async suffix=>{
+    const username='动态'+suffix+crypto.randomUUID().slice(0,5),password=crypto.randomUUID()
+    const response=await fetch(base+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})})
+    assert.equal(response.status,200)
+    return await response.json()
+  }
+  const alice=await register('甲'),bob=await register('乙')
+  const jpeg=await sharp({create:{width:120,height:80,channels:3,background:'#b76535'}}).jpeg().toBuffer()
+  const upload=async(user,caption)=>fetch(base+'/api/photos?place=west&kind=food&dish=egg&source=student',{method:'POST',headers:{Authorization:'Bearer '+user.token,'Content-Type':'image/jpeg','X-Photo-Caption':encodeURIComponent(caption)},body:jpeg})
+  let response=await upload(alice,'第一条时间流测试')
+  assert.equal(response.status,200)
+  const first=await response.json()
+  await new Promise(resolve=>setTimeout(resolve,8))
+  response=await upload(bob,'第二条时间流测试')
+  assert.equal(response.status,200)
+  const second=await response.json()
+  const adminLogin=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:process.env.ADMIN_USERNAME,password:process.env.ADMIN_PASSWORD})})
+  assert.equal(adminLogin.status,200)
+  const adminHeaders={Authorization:'Bearer '+(await adminLogin.json()).token}
+  for(const id of [first.id,second.id]){
+    const result=await fetch(base+'/api/moderation/'+id+'/approve',{method:'POST',headers:adminHeaders})
+    assert.equal(result.status,200)
+  }
+  const auth=user=>({Authorization:'Bearer '+user.token})
+  let photos=await (await fetch(base+'/api/photos',{headers:auth(alice)})).json()
+  const ids=photos.filter(photo=>[first.id,second.id].includes(photo.id)).map(photo=>photo.id)
+  assert.deepEqual(ids,[second.id,first.id],'公开动态按创建时间从新到旧')
+  assert.equal(photos.find(photo=>photo.id===first.id).liked,false)
+  response=await fetch(base+'/api/photos/'+first.id+'/like',{method:'POST',headers:{...auth(alice),'Content-Type':'application/json'},body:JSON.stringify({liked:true})})
+  assert.equal(response.status,200);assert.equal((await response.json()).likes,1)
+  response=await fetch(base+'/api/photos/'+first.id+'/like',{method:'POST',headers:{...auth(alice),'Content-Type':'application/json'},body:JSON.stringify({liked:true})})
+  assert.equal((await response.json()).likes,1,'重复点赞幂等')
+  photos=await (await fetch(base+'/api/photos',{headers:auth(alice)})).json()
+  assert.equal(photos.find(photo=>photo.id===first.id).liked,true)
+  assert.equal((await (await fetch(base+'/api/photos',{headers:auth(bob)})).json()).find(photo=>photo.id===first.id).liked,false,'点赞状态按账号隔离')
+  response=await fetch(base+'/api/photos/'+first.id+'/like',{method:'POST',headers:{...auth(alice),'Content-Type':'application/json'},body:JSON.stringify({liked:false})})
+  assert.equal((await response.json()).likes,0,'取消点赞后计数归零')
+  assert.equal((await fetch(base+'/api/photos/'+first.id+'/like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({liked:true})})).status,401,'游客不能点赞')
+  const comment=async(user,id,text)=>fetch(base+'/api/photos/'+id+'/comments',{method:'POST',headers:{...(user?auth(user):{}),'Content-Type':'application/json'},body:JSON.stringify({text})})
+  assert.equal((await comment(alice,first.id,'甲的评论')).status,200)
+  assert.equal((await comment(bob,first.id,'乙的评论')).status,200)
+  assert.equal((await comment(alice,first.id,'  ')).status,400)
+  assert.equal((await comment(alice,first.id,'字'.repeat(501))).status,400)
+  assert.equal((await comment(null,first.id,'游客评论')).status,401)
+  const firstComments=await (await fetch(base+'/api/photos/'+first.id+'/comments')).json()
+  const secondComments=await (await fetch(base+'/api/photos/'+second.id+'/comments')).json()
+  assert.equal(firstComments.length,2,'评论属于对应动态')
+  assert.equal(secondComments.length,0)
+  photos=await (await fetch(base+'/api/photos')).json()
+  assert.equal(photos.find(photo=>photo.id===first.id).commentsCount,2)
+  console.log('动态 API：时间倒序、双账号点赞隔离/幂等/取消、评论归属与校验通过')
+}
